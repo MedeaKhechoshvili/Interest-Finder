@@ -1,6 +1,7 @@
 """Settings for the external catalog providers."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -8,6 +9,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class ProviderSettings(BaseSettings):
     """Provider API keys and options, read from environment variables or .env."""
 
+    catalog_source: Literal["external", "demo"] = "external"
     tmdb_access_token: str = ""
     google_books_api_key: str = ""
     opentripmap_api_key: str = ""
@@ -38,4 +40,25 @@ class ProviderSettings(BaseSettings):
 def get_provider_settings() -> ProviderSettings:
     """Return one shared ProviderSettings instance."""
 
-    return ProviderSettings()
+    settings = ProviderSettings()
+    if settings.catalog_source != "demo":
+        return settings
+
+    # choose endpoints before the existing providers are created
+    from app.services.providers import google_books, musicbrainz, opentripmap, tmdb
+
+    tmdb.BASE_URL = "http://127.0.0.1:8002/3"
+    tmdb.IMAGE_BASE_URL = "http://127.0.0.1:8002"
+    google_books.BASE_URL = "http://127.0.0.1:8003/books/v1/volumes"
+    musicbrainz.BASE_URL = "http://127.0.0.1:8004/ws/2"
+    musicbrainz.COVER_ART_URL = "http://127.0.0.1:8004/release-group/{mbid}/front-250"
+    opentripmap.BASE_URL = "http://127.0.0.1:8005/0.1/en/places"
+
+    # local requests do not need credentials or the live music rate limit
+    settings.tmdb_access_token = "demo"
+    settings.google_books_api_key = ""
+    settings.opentripmap_api_key = ""
+    settings.musicbrainz_min_interval_seconds = 0
+    settings.musicbrainz_retry_delay_seconds = 0
+    settings.default_attractions_city = "All demo locations"
+    return settings
