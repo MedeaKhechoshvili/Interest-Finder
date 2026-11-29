@@ -39,8 +39,8 @@ class Review(Base):
         nullable = False
     )
 
-    review_text: Mapped[Text] = mapped_column(
-        Text(2000),
+    review_text: Mapped[str | None] = mapped_column(
+        Text,
         nullable = True
     )
 
