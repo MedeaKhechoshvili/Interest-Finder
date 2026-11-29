@@ -56,7 +56,7 @@ installation and private environment configuration. If the backend is already
 configured, start it with uv (the same command on Windows, macOS, and Linux):
 
 ```powershell
-uv run uvicorn app.main:app --reload --app-dir src
+uv run --locked uvicorn app.main:app --reload --app-dir src
 ```
 
 For a different backend address or frontend port, create `frontend/.env.local`

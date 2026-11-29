@@ -265,11 +265,11 @@ providers, so they never call real APIs.
 Run them with:
 
 ```bash
-pytest tests/test_provider_*.py tests/test_catalog_*.py -v
+uv run --locked pytest tests/test_provider_*.py tests/test_catalog_*.py -v
 ```
 
 To check the real providers with your own keys:
 
 ```bash
-python scripts/try_providers.py
+uv run --locked python scripts/try_providers.py
 ```

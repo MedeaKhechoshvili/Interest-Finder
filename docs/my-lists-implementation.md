@@ -87,12 +87,12 @@ Run backend tests and validate the OpenAPI specification from the repository
 root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest -q
-.\.venv\Scripts\python.exe scripts/export_openapi.py --check
+uv run --locked pytest -q
+uv run --locked python scripts/export_openapi.py --check
 ```
 
 For complete environment setup, browser integration tests, manual testing,
-and pull request checks, see the repository [testing guide](../TESTING.md).
+and pull request checks, see the repository [testing guide](testing.md).
 The broader frontend test instructions are in
 [UNIT_TESTS.md](../frontend/UNIT_TESTS.md) and
 [INTEGRATION_TESTS.md](../frontend/INTEGRATION_TESTS.md).

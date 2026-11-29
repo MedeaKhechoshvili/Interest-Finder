@@ -56,34 +56,22 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 Open a new terminal afterward so the `uv` command is available. Then run these commands in the repository folder:
 
 ```powershell
-uv sync
+uv sync --locked
 Copy-Item .env.example .env
-uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
+uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-`uv sync` creates `.venv` and installs the exact versions from `uv.lock`, including the test tools. On macOS/Linux, use `cp .env.example .env` instead of `Copy-Item`.
+`uv sync --locked` creates `.venv` and installs the exact versions from `uv.lock`, including the test tools. On macOS/Linux, use `cp .env.example .env` instead of `Copy-Item`.
 
 Copy the generated value into `JWT_SECRET_KEY` in your private `.env`. Only copy `.env.example` when first setting up: do not overwrite an existing configured `.env`. Never commit `.env`, tokens, passwords, or SQLite database files.
 
 Start the server:
 
 ```powershell
-uv run uvicorn app.main:app --reload --app-dir src
+uv run --locked uvicorn app.main:app --reload --app-dir src
 ```
 
 `uv run` runs a command inside the project's environment, so there is no need to activate `.venv` first.
-
-#### Without uv
-
-`requirements.txt` remains available as an alternative. It lists version ranges, so installed versions can differ from `uv.lock`.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --app-dir src
-```
-
-On macOS/Linux, use `python3 -m venv .venv` and `.venv/bin/python` in place of `.\.venv\Scripts\python.exe`.
 
 - Swagger UI: <http://localhost:8000/docs>
 - ReDoc: <http://localhost:8000/redoc>
@@ -123,8 +111,8 @@ The catalog item ID, saved-item ID, review ID, and user ID are different identif
 From the repository root:
 
 ```powershell
-uv run pytest -q
-uv run python scripts/export_openapi.py --check
+uv run --locked pytest -q
+uv run --locked python scripts/export_openapi.py --check
 ```
 
 The latest reported backend run completed with **236 passed and 1 warning**. The warning is a Starlette deprecation notice about its current `httpx` test-client integration; it did not fail the suite. The OpenAPI check also passed: `openapi.yaml matches the application.` The tests use isolated databases, generated test JWT secrets, and mocked providers. Coverage includes authentication, catalog behavior, saved-item workflows, access control, error cases, provider behavior, and OpenAPI validation. Rerun the checks in your own environment after installing dependencies.
@@ -134,8 +122,8 @@ Frontend checks (type checking, unit tests with coverage, the production build, 
 `openapi.yaml` describes the implemented API and can be imported into Swagger Editor. After changing routes or schemas, regenerate and retest:
 
 ```powershell
-uv run python scripts/export_openapi.py
-uv run pytest -q
+uv run --locked python scripts/export_openapi.py
+uv run --locked pytest -q
 ```
 
 The export command reads the application schema without starting Uvicorn or initializing a database. Tests validate the YAML and compare it with the application's generated schema. Dependency upgrades may change the generated schema; review the diff before committing it.
@@ -146,7 +134,7 @@ See [Backend verification and contract comparison](docs/backend-verification.md)
 
 ### Submission
 
-Include source code, tests, `requirements.txt`, `pyproject.toml`, `uv.lock`, this README, `openapi.yaml`, and the verification report in the submission ZIP. Exclude `.venv`, `.env`, database files, caches, and Git metadata. `requirements.txt` lists dependencies; the virtual environment itself is not a submission artifact.
+Include source code, tests, `pyproject.toml`, `uv.lock`, this README, `openapi.yaml`, and the verification report in the submission ZIP. Exclude `.venv`, `.env`, database files, caches, and Git metadata.
 
 ## Frontend
 

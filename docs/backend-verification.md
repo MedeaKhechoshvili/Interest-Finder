@@ -11,7 +11,7 @@ This report records verification of the combined FastAPI backend based on main c
 | Task | Evidence |
 | --- | --- |
 | Registered feature routers and Swagger | `test_catalog_app.py`, `test_openapi.py`; generated YAML includes health, authentication, home, catalog, saved items, reviews |
-| Complete pytest suite | `python -m pytest -q`: 228 passed, 1 warning |
+| Complete backend test suite | 228 passed, 1 warning |
 | Registration/login → save → complete → review | `test_saved_items.py`: real password hashing/JWT, isolated SQLite, response and committed-record assertions |
 | Guest restrictions | `test_final_verification.py`: all eight protected operations reject missing credentials with 401 |
 | Ownership restrictions | Same file: a second user cannot PATCH/DELETE another user's saved items or reviews; records stay unchanged |
