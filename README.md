@@ -33,9 +33,21 @@ The interface follows a forest-green and cream editorial visual identity. The de
 
 Work is organized through GitHub Issues, milestones, and the Interest Finder Project Board. Feature work should be completed on a separate branch and submitted through a pull request for review before merging into the main branch.
 
+## Run with Docker
+
+Docker is the only requirement. From the repository root:
+
+```powershell
+docker compose up --build -d --wait
+```
+
+Open <http://localhost> and create an account. Compose starts the frontend, the backend, PostgreSQL 19, and four local catalog services with the demo catalog, so no `.env` file or API keys are needed. Stop the app with `docker compose down`; your data is kept. `docker compose down -v` also deletes the database. See [docker/README.md](docker/README.md) for details.
+
 ## Backend Development
 
-The backend uses FastAPI, SQLAlchemy, SQLite, Pydantic, and JWT authentication. It implements registration/login, public catalog discovery and details, personal planned/completed items, and public ratings/reviews. Routes are under `/api/v1`.
+The backend uses FastAPI, SQLAlchemy, PostgreSQL, Pydantic, and JWT authentication. It implements registration/login, public catalog discovery and details, personal planned/completed items, personalized recommendations, and public ratings/reviews. Routes are under `/api/v1`.
+
+PostgreSQL is the application database, and Docker Compose runs it for you. `DATABASE_URL` selects the database. Without Docker, a local SQLite file also works for quick development, and the automated tests use temporary SQLite databases so every run starts clean.
 
 ### Local setup with uv
 
@@ -63,7 +75,7 @@ uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
 
 `uv sync --locked` creates `.venv` and installs the exact versions from `uv.lock`, including the test tools. On macOS/Linux, use `cp .env.example .env` instead of `Copy-Item`.
 
-Copy the generated value into `JWT_SECRET_KEY` in your private `.env`. Only copy `.env.example` when first setting up: do not overwrite an existing configured `.env`. Never commit `.env`, tokens, passwords, or SQLite database files.
+Copy the generated value into `JWT_SECRET_KEY` in your private `.env`. Only copy `.env.example` when first setting up: do not overwrite an existing configured `.env`. Never commit `.env`, tokens, passwords, or database files.
 
 Start the server:
 
@@ -78,7 +90,7 @@ uv run --locked uvicorn app.main:app --reload --app-dir src
 - Generated OpenAPI: <http://localhost:8000/openapi.json>
 - Health: <http://localhost:8000/api/v1/health>
 
-The `/` path has no route and returns 404. Startup creates registered tables in `interestfinder.db`; it does not migrate existing table definitions. SQLite foreign-key enforcement is enabled on new SQLite connections. Keep development databases separate from tests.
+The `/` path has no route and returns 404. Startup creates registered tables in the database that `DATABASE_URL` points to; it does not migrate existing table definitions. SQLite foreign-key enforcement is enabled on new SQLite connections. Keep development databases separate from tests.
 
 ### Provider configuration
 
@@ -115,7 +127,7 @@ uv run --locked pytest -q
 uv run --locked python scripts/export_openapi.py --check
 ```
 
-The latest reported backend run completed with **236 passed and 1 warning**. The warning is a Starlette deprecation notice about its current `httpx` test-client integration; it did not fail the suite. The OpenAPI check also passed: `openapi.yaml matches the application.` The tests use isolated databases, generated test JWT secrets, and mocked providers. Coverage includes authentication, catalog behavior, saved-item workflows, access control, error cases, provider behavior, and OpenAPI validation. Rerun the checks in your own environment after installing dependencies.
+The latest reported backend run completed with **263 passed and 1 warning**, with 97% coverage. The warning is a Starlette deprecation notice about its current `httpx` test-client integration; it did not fail the suite. The OpenAPI check also passed: `openapi.yaml matches the application.` The tests use isolated databases, generated test JWT secrets, and mocked providers. Coverage includes authentication, catalog behavior, saved-item workflows, access control, error cases, provider behavior, and OpenAPI validation. Rerun the checks in your own environment after installing dependencies.
 
 Frontend checks (type checking, unit tests with coverage, the production build, and browser tests) all pass, and coverage meets the 50% minimum. The current numbers are kept in [frontend/UNIT_TESTS.md](frontend/UNIT_TESTS.md#latest-results) and [frontend/INTEGRATION_TESTS.md](frontend/INTEGRATION_TESTS.md#what-is-checked). The frontend has no `lint` script for now, because ESLint does not support TypeScript 7 yet; see the [frontend README](frontend/README.md#build-and-check-types).
 
@@ -134,7 +146,7 @@ See [Backend verification and contract comparison](docs/backend-verification.md)
 
 ### Submission
 
-Include source code, tests, `pyproject.toml`, `uv.lock`, this README, `openapi.yaml`, and the verification report in the submission ZIP. Exclude `.venv`, `.env`, database files, caches, and Git metadata.
+Include source code, tests, `pyproject.toml`, `uv.lock`, `compose.yaml` and the Dockerfiles, `catalog_api/`, this README, `openapi.yaml`, and the verification report in the submission ZIP. Exclude `.venv`, `.env`, database files, caches, and Git metadata.
 
 ## Frontend
 
