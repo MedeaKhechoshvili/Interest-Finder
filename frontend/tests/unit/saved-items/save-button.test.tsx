@@ -130,7 +130,7 @@ describe("SaveButton", () => {
       },
     ]);
 
-    render(<SaveButton {...defaultProps} />);
+    render(<SaveButton {...defaultProps} isSaved={false} />);
 
     await user.click(
       screen.getByRole("button", {
@@ -151,6 +151,7 @@ describe("SaveButton", () => {
     ).toBeDisabled();
   });
 
+  
   it("shows the duplicate error if the item is not actually in the returned list", async () => {
     const user = userEvent.setup();
 
@@ -164,10 +165,20 @@ describe("SaveButton", () => {
         user_id: 1,
         item_id: 999,
         status: "planned",
+        catalog_item: {
+          id: 999,
+          category: "movies",
+          external_id: "different-movie",
+        },
       },
     ]);
 
-    render(<SaveButton {...defaultProps} />);
+    render(
+      <SaveButton
+        {...defaultProps}
+        isSaved={false}
+      />,
+    );
 
     await user.click(
       screen.getByRole("button", {
@@ -185,6 +196,7 @@ describe("SaveButton", () => {
       }),
     ).toBeEnabled();
   });
+
 
   it("shows a readable error when the save request fails", async () => {
     const user = userEvent.setup();

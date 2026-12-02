@@ -38,25 +38,29 @@ The reusable Save Button sends the internal numeric catalog ID in the POST body.
 
 The Save Button can also check whether an item is already saved. Saved-item matching uses the catalog category and external provider ID, allowing the frontend to recognize the same catalog item across pages.
 
-### Discover integration
+### Discover Integration
 
-Discover displays a Saved status for catalog items that are already in the user's saved list.
+The Discover page integrates with the My Lists feature through the reusable SaveButton component.
 
-- Discover retrieves the user's saved items using the existing saved-items API.
-- It compares each Discover result against saved items using the category and external provider ID.
-- The reusable Save Button displays the Saved state for matching items.
-- If the saved-items request cannot be completed, Discover results should remain usable rather than failing to load.
+- Users can save catalog items directly from Discover.
+- Items already saved by the user display a Saved state.
+- Saved-item status is determined using the item's category and external provider ID.
+- Saved-item information is loaded separately from catalog search results.
+- If the saved-items lookup fails, Discover results remain available.
+- Saving an item updates its button state without requiring the user to navigate away from Discover.
 
-### Item Details navigation
+The existing catalog search, filtering, pagination, and retry behavior remain intact.
 
-Item Details preserves the page from which the user opened the item by using a `from` query parameter in the URL.
+### Item Details Navigation
 
-- Links from My Lists use `?from=my-lists`.
-- Links from Discover use `?from=discover`.
-- The Item Details page uses this value to determine the destination and label of its Back link.
-- If an item is opened without an originating-page parameter, the existing Discover destination is used as the default.
+The Item Details page preserves the user's originating page when navigating back.
 
-This keeps navigation consistent without changing the catalog detail API or the saved-items backend endpoints.
+- Opening an item from My Lists adds `?from=my-lists` to the Details URL.
+- Opening an item from Discover adds `?from=discover` to the Details URL.
+- The Details page reads the `from` query parameter to determine the appropriate Back link.
+- Items opened from My Lists return to `/my-lists`.
+- Items opened from Discover return to `/discover`.
+- The default navigation behavior remains Back to Discover when no supported origin parameter is provided.
 
 ## Files in this feature
 

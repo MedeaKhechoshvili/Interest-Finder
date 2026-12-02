@@ -17,7 +17,7 @@ describe("item card", function () {
     render(<ItemCard item={makeItem()} />);
     expect(screen.getByRole("link", { name: "Fight Club" })).toHaveAttribute(
       "href",
-      "/items/movies/550",
+      "/items/movies/550?from=discover",
     );
   });
 

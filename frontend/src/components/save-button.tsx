@@ -30,8 +30,7 @@ export default function SaveButton({
 
   const saved = Boolean(isSaved || savedLocally);
 
-  // On the Details page, check whether this item is already saved.
-  // Discover supplies isSaved itself, so it does not need another request.
+  // Check the initial saved status when the parent does not supply it.
   useEffect(() => {
     if (isSaved !== undefined) return;
 
@@ -43,8 +42,8 @@ export default function SaveButton({
 
         const alreadySaved = items.some(
           (savedItem) =>
-            savedItem.catalog_item.category === category &&
-            savedItem.catalog_item.external_id === externalId
+            savedItem.catalog_item?.category === category &&
+            savedItem.catalog_item?.external_id === externalId,
         );
 
         if (alreadySaved) {
@@ -52,7 +51,7 @@ export default function SaveButton({
         }
       })
       .catch(() => {
-        // A failed saved-items lookup should not prevent viewing the item.
+        // A failed lookup should not prevent the user from viewing the item.
       });
 
     return () => {
@@ -70,7 +69,7 @@ export default function SaveButton({
       const catalogItemId = await resolveCatalogItemId(
         itemId,
         category,
-        externalId
+        externalId,
       );
 
       let alreadySaved = false;
@@ -81,18 +80,20 @@ export default function SaveButton({
         const isDuplicate =
           error instanceof Error && /already saved/i.test(error.message);
 
-        if (!isDuplicate) throw error;
+        if (!isDuplicate) {
+          throw error;
+        }
 
         const currentItems = await getSavedItems();
 
-        if (
-          !currentItems.some(
-            (item) =>
-              item.item_id === catalogItemId ||
-              (item.catalog_item.category === category &&
-                item.catalog_item.external_id === externalId)
-          )
-        ) {
+        const duplicateExists = currentItems.some(
+          (item) =>
+            item.item_id === catalogItemId ||
+            (item.catalog_item?.category === category &&
+              item.catalog_item?.external_id === externalId),
+        );
+
+        if (!duplicateExists) {
           throw error;
         }
 
@@ -105,13 +106,13 @@ export default function SaveButton({
       setMessage(
         alreadySaved
           ? "This item is already in your list."
-          : "Added to your Planned list."
+          : "Added to your Planned list.",
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We couldn't save this item. Please try again."
+          : "We couldn't save this item. Please try again.",
       );
     } finally {
       setSaving(false);
