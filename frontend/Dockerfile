@@ -1,4 +1,4 @@
-FROM node:26.13.1-bookworm-slim AS build
+FROM node:26.14.0-bookworm-slim AS build
 
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1 \
@@ -9,7 +9,7 @@ RUN npx --yes npm@12.2.3 ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-FROM node:26.13.1-bookworm-slim
+FROM node:26.14.0-bookworm-slim
 
 WORKDIR /app
 ENV NODE_ENV=production \

@@ -28,7 +28,7 @@ uv run --locked uvicorn app.main:app --reload --app-dir src
 
 API documentation: http://localhost:8000/docs
 
-Terminal 2, from the repository root (Node.js 26.13.1 and npm 12.2.3; see
+Terminal 2, from the repository root (Node.js 26.14.0 and npm 12.2.3; see
 `frontend/.nvmrc` and `packageManager` in `package.json`):
 
 ```bash
