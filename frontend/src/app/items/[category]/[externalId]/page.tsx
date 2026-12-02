@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 
 import { apiRequest } from "@/lib/api";
@@ -100,7 +100,15 @@ export default function ItemDetailPage() {
   const params = useParams<{
     category: string;
     externalId: string;
+
   }>();
+
+  const searchParams = useSearchParams();
+
+  const fromMyLists = searchParams.get("from") === "my-lists";
+
+  const backHref = fromMyLists ? "/my-lists" : "/discover";
+  const backLabel = fromMyLists ? "Back to My Lists" : "Back to Discover";
 
   // Item information
   const [item, setItem] = useState<CatalogItem | null>(null);
@@ -222,8 +230,8 @@ export default function ItemDetailPage() {
           {error}
         </p>
 
-        <Link href="/discover" className="underline">
-          Back to Discover
+        <Link href={backHref} className="underline">
+          {backLabel}
         </Link>
       </main>
     );
@@ -252,11 +260,8 @@ export default function ItemDetailPage() {
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
       {/* Back navigation */}
-      <Link
-        href="/discover"
-        className="mb-6 inline-block underline"
-      >
-        ← Back to Discover
+      <Link href={backHref} className="mb-6 inline-block underline">
+        ← {backLabel}
       </Link>
 
       {/* Item information card */}

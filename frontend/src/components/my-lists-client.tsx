@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   deleteSavedItem,
   getSavedItems,
@@ -111,9 +112,7 @@ export default function MyListsClient() {
 
       setItems((currentItems) =>
         currentItems.map((item) =>
-          item.id === savedItemId
-            ? updatedItem
-            : item
+          item.id === savedItemId ? updatedItem : item
         )
       );
 
@@ -151,9 +150,7 @@ export default function MyListsClient() {
       await deleteSavedItem(savedItemId);
 
       setItems((currentItems) =>
-        currentItems.filter(
-          (item) => item.id !== savedItemId
-        )
+        currentItems.filter((item) => item.id !== savedItemId)
       );
 
       setNotice("Item removed from your lists.");
@@ -173,16 +170,22 @@ export default function MyListsClient() {
       <div className="my-lists-heading">
         <div>
           <h1>My Lists</h1>
-          <p className="my-lists-intro">Keep track of the things you want to explore.</p>
+          <p className="my-lists-intro">
+            Keep track of the things you want to explore.
+          </p>
         </div>
 
         <div className="my-lists-summary" aria-label="Saved item totals">
           <div className="my-lists-summary-card">
-            <span className="my-lists-summary-number">{plannedItems.length}</span>
+            <span className="my-lists-summary-number">
+              {plannedItems.length}
+            </span>
             <span className="my-lists-summary-label">Planned</span>
           </div>
           <div className="my-lists-summary-card">
-            <span className="my-lists-summary-number">{completedItems.length}</span>
+            <span className="my-lists-summary-number">
+              {completedItems.length}
+            </span>
             <span className="my-lists-summary-label">Completed</span>
           </div>
         </div>
@@ -246,7 +249,9 @@ export default function MyListsClient() {
         className="saved-items-panel"
       >
         {loading && !hasLoaded ? (
-          <p className="my-lists-state" role="status">Loading your lists...</p>
+          <p className="my-lists-state" role="status">
+            Loading your lists...
+          </p>
         ) : !hasLoaded && error ? (
           <p>Your lists could not be loaded.</p>
         ) : visibleItems.length === 0 ? (
@@ -270,22 +275,15 @@ export default function MyListsClient() {
 
               if (!catalogItem) {
                 return (
-                  <article
-                    key={item.id}
-                    className="saved-item-card"
-                  >
+                  <article key={item.id} className="saved-item-card">
                     <div className="saved-item-main">
                       <h2>Item information unavailable</h2>
-                      <p>
-                        This saved item could not be displayed.
-                      </p>
+                      <p>This saved item could not be displayed.</p>
 
                       <button
                         type="button"
                         className="saved-item-action remove"
-                        onClick={() =>
-                          void handleDelete(item.id)
-                        }
+                        onClick={() => void handleDelete(item.id)}
                         disabled={busyId !== null}
                       >
                         Remove
@@ -297,11 +295,12 @@ export default function MyListsClient() {
 
               const isBusy = busyId === item.id;
 
+              const detailsHref = `/items/${encodeURIComponent(
+                catalogItem.category
+              )}/${encodeURIComponent(catalogItem.external_id)}?from=my-lists`;
+
               return (
-                <article
-                  key={item.id}
-                  className="saved-item-card"
-                >
+                <article key={item.id} className="saved-item-card">
                   {catalogItem.image_url ? (
                     <Image
                       className="saved-item-image"
@@ -325,11 +324,15 @@ export default function MyListsClient() {
                     <h2>{catalogItem.title}</h2>
 
                     {catalogItem.category && (
-                      <p className="saved-item-category">{catalogItem.category}</p>
+                      <p className="saved-item-category">
+                        {catalogItem.category}
+                      </p>
                     )}
 
                     {catalogItem.description && (
-                      <p className="saved-item-description">{catalogItem.description}</p>
+                      <p className="saved-item-description">
+                        {catalogItem.description}
+                      </p>
                     )}
 
                     {catalogItem.year_or_date && (
@@ -337,46 +340,42 @@ export default function MyListsClient() {
                     )}
 
                     <div className="saved-item-actions">
+                      <Link
+                        href={detailsHref}
+                        className="saved-item-action"
+                        aria-label={`View details for ${catalogItem.title}`}
+                      >
+                        View Details
+                      </Link>
+
                       {activeTab === "planned" ? (
                         <button
                           type="button"
                           className="saved-item-action primary"
                           onClick={() =>
-                            void handleStatusChange(
-                              item.id,
-                              "completed"
-                            )
+                            void handleStatusChange(item.id, "completed")
                           }
                           disabled={isBusy || busyId !== null}
                         >
-                          {isBusy
-                            ? "Updating..."
-                            : "Mark as Completed"}
+                          {isBusy ? "Updating..." : "Mark as Completed"}
                         </button>
                       ) : (
                         <button
                           type="button"
                           className="saved-item-action primary"
                           onClick={() =>
-                            void handleStatusChange(
-                              item.id,
-                              "planned"
-                            )
+                            void handleStatusChange(item.id, "planned")
                           }
                           disabled={isBusy || busyId !== null}
                         >
-                          {isBusy
-                            ? "Updating..."
-                            : "Move to Planned"}
+                          {isBusy ? "Updating..." : "Move to Planned"}
                         </button>
                       )}
 
                       <button
                         type="button"
                         className="saved-item-action remove"
-                        onClick={() =>
-                          void handleDelete(item.id)
-                        }
+                        onClick={() => void handleDelete(item.id)}
                         disabled={isBusy || busyId !== null}
                       >
                         {isBusy ? "Please wait..." : "Remove"}

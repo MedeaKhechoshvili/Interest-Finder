@@ -73,7 +73,10 @@ export default function ItemCard(props: ItemCardProps) {
       </div>
       <div className="item-card-body">
         <h3 className="item-card-title">
-          <Link href={itemHref(item)} className="item-card-link">
+          <Link
+            href={`${itemHref(item)}?from=discover`}
+            className="item-card-link"
+          >
             {item.title}
           </Link>
         </h3>

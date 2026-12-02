@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   createSavedItem,
   getSavedItems,
@@ -10,32 +10,55 @@ import {
 } from "@/lib/saved-items";
 
 export interface SaveButtonProps {
-  /** Internal catalog ID, when the calling page already has one. */
   itemId: number | null;
-  /** Category and provider ID let the button resolve an item when itemId is null. */
   category: CatalogCategory;
   externalId: string;
-  /** Optional saved state supplied by the parent item card or Detail page. */
   isSaved?: boolean;
-  /** Lets the parent keep its own item-card state in sync after a save. */
   onSavedChange?: (isSaved: boolean) => void;
 }
 
-/** Reusable save control for Discover cards and the Item Detail page. */
 export default function SaveButton({
   itemId,
   category,
   externalId,
-  isSaved = false,
+  isSaved,
   onSavedChange,
 }: SaveButtonProps) {
   const [savedLocally, setSavedLocally] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  // The parent can supply saved state, while this component remembers
-  // a successful save made through this button.
-  const saved = isSaved || savedLocally;
+  const saved = Boolean(isSaved || savedLocally);
+
+  // On the Details page, check whether this item is already saved.
+  // Discover supplies isSaved itself, so it does not need another request.
+  useEffect(() => {
+    if (isSaved !== undefined) return;
+
+    let active = true;
+
+    getSavedItems()
+      .then((items) => {
+        if (!active) return;
+
+        const alreadySaved = items.some(
+          (savedItem) =>
+            savedItem.catalog_item.category === category &&
+            savedItem.catalog_item.external_id === externalId
+        );
+
+        if (alreadySaved) {
+          setSavedLocally(true);
+        }
+      })
+      .catch(() => {
+        // A failed saved-items lookup should not prevent viewing the item.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isSaved, category, externalId]);
 
   async function handleSave() {
     if (saving || saved) return;
@@ -47,7 +70,7 @@ export default function SaveButton({
       const catalogItemId = await resolveCatalogItemId(
         itemId,
         category,
-        externalId,
+        externalId
       );
 
       let alreadySaved = false;
@@ -62,7 +85,14 @@ export default function SaveButton({
 
         const currentItems = await getSavedItems();
 
-        if (!currentItems.some((item) => item.item_id === catalogItemId)) {
+        if (
+          !currentItems.some(
+            (item) =>
+              item.item_id === catalogItemId ||
+              (item.catalog_item.category === category &&
+                item.catalog_item.external_id === externalId)
+          )
+        ) {
           throw error;
         }
 
@@ -75,13 +105,13 @@ export default function SaveButton({
       setMessage(
         alreadySaved
           ? "This item is already in your list."
-          : "Added to your Planned list.",
+          : "Added to your Planned list."
       );
     } catch (error) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "We couldn't save this item. Please try again.",
+          : "We couldn't save this item. Please try again."
       );
     } finally {
       setSaving(false);
