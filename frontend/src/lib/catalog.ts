@@ -247,6 +247,11 @@ export function itemsApiPath(params: DiscoverParams) {
   return "/items?" + search.toString();
 }
 
+// one item's key, the same for search results and saved items
+export function itemKey(item: Pick<CatalogItem, "category" | "external_id">) {
+  return item.category + ":" + item.external_id;
+}
+
 // detail pages use the category and the provider's own id
 export function itemHref(item: Pick<CatalogItem, "category" | "external_id">) {
   return "/items/" + item.category + "/" + encodeURIComponent(item.external_id);

@@ -31,17 +31,17 @@ lines. Reports are generated locally and ignored by Git.
 ## Latest results
 
 Latest local run after Home, Discover, Detail, My Lists, reviews, Home bookmark
-saving, and the layout and page tests were added (Windows, Node.js 26.13.1,
-npm 12.2.3). These are the reference numbers for the frontend; other documents
-link here instead of repeating them.
+saving, the layout and page tests, the review unit tests, and Discover bookmark
+saving were added (Linux, Node.js 22.23.4). These are the reference numbers for
+the frontend; other documents link here instead of repeating them.
 
 | Check | Result |
 | --- | --- |
-| Unit/component tests | **264 passed** in 18 test files |
-| Statements | 80.87 percent (998/1234), threshold 50, pass |
-| Branches | 78.64 percent (674/857), threshold 50, pass |
-| Functions | 73.83 percent (158/214), threshold 50, pass |
-| Lines | 81.22 percent (991/1220), threshold 50, pass |
+| Unit/component tests | **317 passed** in 24 test files |
+| Statements | 91.56 percent (1183/1292), threshold 50, pass |
+| Branches | 87.13 percent (779/894), threshold 50, pass |
+| Functions | 90.95 percent (201/221), threshold 50, pass |
+| Lines | 92.01 percent (1176/1278), threshold 50, pass |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed |
 
@@ -52,8 +52,6 @@ table.
 
 Coverage passes overall, but these parts have no unit tests yet:
 
-- `src/components/reviews/`: the review panel, form, list, item, stars, and API
-  helpers (Yousuf).
 - `src/app/items/[category]/[externalId]/page.tsx`: the Detail page (Bishal).
 - `src/app/my-lists/page.tsx`: the My Lists server page that checks the session
   (Sivan; the browser tests cover its redirect).
@@ -77,15 +75,21 @@ thresholds or excluding application files.
 | Home (Medea) | `tests/unit/home/home-components.test.tsx` | 20 | The Home page landmark, loading, partial, empty, and error states, retry, search and category links, image fallback, the guest bookmark prompt, and saving from the bookmark |
 | Discover (Nathan) | `tests/unit/discover/catalog.test.ts` | 33 | Reading search, category, page, and filters from the URL; page and search limits; year validation; building URLs and detail links; rating scale labels; card subtitles |
 | Discover (Nathan) | `tests/unit/discover/discover-form.test.tsx` | 13 | Search submission, category switching, the filters for each category, year validation, clearing the search, and following URL changes |
-| Discover (Nathan) | `tests/unit/discover/discover-results.test.tsx` | 12 | Requests through the shared API helper, loading, results and summary, empty search, error with retry, late responses, and pagination |
+| Discover (Nathan) | `tests/unit/discover/discover-results.test.tsx` | 17 | Requests through the shared API helper, loading, results and summary, empty search, error with retry, late responses, pagination, a save bookmark on every card, and marking results already in the user's lists |
+| Discover (Nathan) | `tests/unit/discover/discover-save-button.test.tsx` | 8 | The Discover bookmark: the guest login prompt returning to Home, saving with the local catalog id, already-saved items, errors and retry, and preventing double saves |
 | Discover (Nathan) | `tests/unit/discover/discover-page.test.tsx` | 1 | The page passes the URL search to the form and results |
 | Discover (Nathan) | `tests/unit/discover/item-card.test.tsx` | 9 | Detail link, category, year, rating scale, plain-text description, image and placeholder fallback, extra controls such as a save button, and eager or lazy images |
 | My Lists (Sivan) | `tests/unit/saved-items/saved-items.test.ts` | 18 | Saved-items API helpers, response validation, numeric local catalog id validation, resolving a missing local id through the detail endpoint, and saved-record ids for updates and deletes |
 | My Lists (Sivan) | `tests/unit/saved-items/save-button.test.tsx` | 7 | Save success, missing local id resolution, duplicate handling, request failures, parent-provided saved state, and preventing double submissions |
 | My Lists (Sivan) | `tests/unit/saved-items/my-lists-client.test.tsx` | 12 | Planned and Completed lists, counts, empty states, tabs, status changes, deletion and confirmation, retry, update/delete errors, missing catalog details, and image fallback |
+| Reviews (Yousuf) | `tests/unit/details-reviews/review-form.test.tsx` | 7 | Required rating, the request body, rating-only reviews, failed requests keeping the typed text, double submits, and the character count |
+| Reviews (Yousuf) | `tests/unit/details-reviews/review-item.test.tsx` | 10 | Editing (save, cleared text, cancel, failures), deleting with confirmation and failures, and no controls on other users' reviews |
+| Reviews (Yousuf) | `tests/unit/details-reviews/review-list.test.tsx` | 6 | Empty state, stars and text, rating-only reviews, author-only controls, guests, and plain-text review text |
+| Reviews (Yousuf) | `tests/unit/details-reviews/review-panel.test.tsx` | 10 | The rating scale note, loading and errors, guests, the form for new reviewers, one review per user, adding, editing, and deleting reviews, and reloading when the item changes |
+| Reviews (Yousuf) | `tests/unit/details-reviews/reviews-api.test.ts` | 7 | Fetching reviews by catalog id, empty and invalid responses, request errors, and updating and deleting by review id |
 
 `npx vitest list` shows fewer entries because it groups `.each` cases; the
-total from `npm test` is 264.
+total from `npm test` is 317.
 
 Coverage of the main My Lists files in the latest run: `save-button.tsx` 96.42
 percent statements and 100 percent functions; see the HTML report for the others.

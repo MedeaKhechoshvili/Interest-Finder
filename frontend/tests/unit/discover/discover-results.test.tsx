@@ -2,13 +2,33 @@ import React from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
+import { AuthPromptProvider } from "@/components/auth-prompt";
 import DiscoverResults from "@/components/discover/discover-results";
 import { apiRequest } from "@/lib/api";
+import { getSavedItems } from "@/lib/saved-items";
+import type { SavedItem } from "@/lib/saved-items";
 import type { DiscoverParams } from "@/lib/catalog";
 import { makeItem, makeResponse } from "./fixtures";
 
 vi.mock("@/lib/api", function () {
   return { apiRequest: vi.fn() };
+});
+vi.mock("@/lib/saved-items", function () {
+  return {
+    getSavedItems: vi.fn(),
+    createSavedItem: vi.fn(),
+    resolveCatalogItemId: vi.fn(),
+  };
+});
+vi.mock("next/navigation", function () {
+  return {
+    usePathname: function () {
+      return "/discover";
+    },
+    useRouter: function () {
+      return { push: vi.fn(), refresh: vi.fn() };
+    },
+  };
 });
 vi.mock("next/link", function () {
   return {
@@ -19,6 +39,21 @@ vi.mock("next/link", function () {
 });
 
 const request = vi.mocked(apiRequest);
+const savedItems = vi.mocked(getSavedItems);
+
+// discover runs inside the app's login prompt provider
+function inApp(element: React.ReactElement, signedIn = false) {
+  return <AuthPromptProvider signedIn={signedIn}>{element}</AuthPromptProvider>;
+}
+
+function savedRecord(category: string, externalId: string) {
+  return {
+    id: 1,
+    item_id: 7,
+    status: "planned",
+    catalog_item: { category: category, external_id: externalId },
+  } as unknown as SavedItem;
+}
 
 function params(changes: Partial<DiscoverParams> = {}): DiscoverParams {
   return { q: "", category: null, page: 1, filters: {}, ...changes };
@@ -38,13 +73,15 @@ describe("discover results", function () {
   it("requests the search through the shared api helper", async function () {
     request.mockResolvedValue(makeResponse([makeItem()]));
     render(
-      <DiscoverResults
-        params={params({
-          q: "fight",
-          category: "movies",
-          filters: { year: "1999" },
-        })}
-      />,
+      inApp(
+        <DiscoverResults
+          params={params({
+            q: "fight",
+            category: "movies",
+            filters: { year: "1999" },
+          })}
+        />,
+      ),
     );
     await screen.findByText("Fight Club");
     expect(request).toHaveBeenCalledWith(
@@ -59,7 +96,7 @@ describe("discover results", function () {
         finish = resolve;
       }),
     );
-    render(<DiscoverResults params={params()} />);
+    render(inApp(<DiscoverResults params={params()} />));
     expect(screen.getByRole("status")).toHaveTextContent("Loading results...");
     finish(makeResponse([makeItem()]));
     await screen.findByText("Fight Club");
@@ -70,7 +107,7 @@ describe("discover results", function () {
     request.mockResolvedValue(
       makeResponse(manyItems(20), { total: 1234, has_next: true }),
     );
-    render(<DiscoverResults params={params({ category: "movies" })} />);
+    render(inApp(<DiscoverResults params={params({ category: "movies" })} />));
     expect(
       await screen.findByText("Showing 1–20 of 1,234 results in movies"),
     ).toBeInTheDocument();
@@ -80,13 +117,15 @@ describe("discover results", function () {
   it("explains an empty search and offers to remove filters", async function () {
     request.mockResolvedValue(makeResponse([]));
     render(
-      <DiscoverResults
-        params={params({
-          q: "zzz",
-          category: "books",
-          filters: { author: "Nobody" },
-        })}
-      />,
+      inApp(
+        <DiscoverResults
+          params={params({
+            q: "zzz",
+            category: "books",
+            filters: { author: "Nobody" },
+          })}
+        />,
+      ),
     );
     expect(
       await screen.findByRole("heading", {
@@ -100,7 +139,7 @@ describe("discover results", function () {
 
   it("has no remove-filters link when there are no filters", async function () {
     request.mockResolvedValue(makeResponse([]));
-    render(<DiscoverResults params={params()} />);
+    render(inApp(<DiscoverResults params={params()} />));
     await screen.findByRole("heading", { name: "No results found." });
     expect(screen.queryByRole("link", { name: "Remove filters" })).toBeNull();
   });
@@ -108,7 +147,7 @@ describe("discover results", function () {
   it("shows the provider error and recovers on retry", async function () {
     request.mockRejectedValueOnce(new Error("Google Books returned an error."));
     request.mockResolvedValueOnce(makeResponse([makeItem()]));
-    render(<DiscoverResults params={params({ category: "books" })} />);
+    render(inApp(<DiscoverResults params={params({ category: "books" })} />));
     expect(
       await screen.findByText("We could not load results."),
     ).toBeInTheDocument();
@@ -123,7 +162,7 @@ describe("discover results", function () {
 
   it("uses a general message when the error has none", async function () {
     request.mockRejectedValue(new Error(""));
-    render(<DiscoverResults params={params()} />);
+    render(inApp(<DiscoverResults params={params()} />));
     expect(
       await screen.findByText("Something went wrong."),
     ).toBeInTheDocument();
@@ -140,9 +179,9 @@ describe("discover results", function () {
       makeResponse([makeItem({ title: "New search" })]),
     );
     const { rerender } = render(
-      <DiscoverResults params={params({ q: "old" })} />,
+      inApp(<DiscoverResults params={params({ q: "old" })} />),
     );
-    rerender(<DiscoverResults params={params({ q: "new" })} />);
+    rerender(inApp(<DiscoverResults params={params({ q: "new" })} />));
     await screen.findByText("New search");
     finishOld(makeResponse([makeItem({ title: "Old search" })]));
     await waitFor(function () {
@@ -157,7 +196,11 @@ describe("pagination", function () {
       makeResponse(manyItems(20), { total: 45, has_next: true }),
     );
     render(
-      <DiscoverResults params={params({ q: "batman", category: "movies" })} />,
+      inApp(
+        <DiscoverResults
+          params={params({ q: "batman", category: "movies" })}
+        />,
+      ),
     );
     const nav = await screen.findByRole("navigation", {
       name: "Search results pages",
@@ -177,7 +220,9 @@ describe("pagination", function () {
     request.mockResolvedValue(
       makeResponse(manyItems(5), { page: 3, total: 45, has_next: false }),
     );
-    render(<DiscoverResults params={params({ q: "batman", page: 3 })} />);
+    render(
+      inApp(<DiscoverResults params={params({ q: "batman", page: 3 })} />),
+    );
     await screen.findByText("Showing 41–45 of 45 results in all categories");
     expect(screen.getByRole("link", { name: "Previous" })).toHaveAttribute(
       "href",
@@ -189,7 +234,7 @@ describe("pagination", function () {
 
   it("is hidden when everything fits on one page", async function () {
     request.mockResolvedValue(makeResponse([makeItem()]));
-    render(<DiscoverResults params={params()} />);
+    render(inApp(<DiscoverResults params={params()} />));
     await screen.findByText("Fight Club");
     expect(screen.queryByRole("navigation")).toBeNull();
   });
@@ -198,8 +243,83 @@ describe("pagination", function () {
     request.mockResolvedValue(
       makeResponse(manyItems(20), { page: 500, total: 100000, has_next: true }),
     );
-    render(<DiscoverResults params={params({ page: 500 })} />);
+    render(inApp(<DiscoverResults params={params({ page: 500 })} />));
     await screen.findByText("Page 500 of 500");
     expect(screen.queryByRole("link", { name: "Next" })).toBeNull();
+  });
+});
+
+describe("saving from discover results", function () {
+  it("shows a save bookmark on every card", async function () {
+    request.mockResolvedValue(
+      makeResponse([
+        makeItem({ external_id: "1", title: "Movie 1" }),
+        makeItem({ external_id: "2", title: "Movie 2" }),
+      ]),
+    );
+    render(inApp(<DiscoverResults params={params({ q: "movie" })} />));
+
+    expect(
+      await screen.findByRole("button", { name: "Save Movie 1" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Save Movie 2" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not load saved items for guests", async function () {
+    savedItems.mockReset();
+    request.mockResolvedValue(makeResponse([makeItem()]));
+    render(inApp(<DiscoverResults params={params()} />));
+
+    await screen.findByText("Fight Club");
+    expect(savedItems).not.toHaveBeenCalled();
+  });
+
+  it("marks results that are already in the user's lists", async function () {
+    savedItems.mockResolvedValue([savedRecord("movies", "1")]);
+    request.mockResolvedValue(
+      makeResponse([
+        makeItem({ external_id: "1", title: "Saved movie" }),
+        makeItem({ external_id: "2", title: "New movie" }),
+      ]),
+    );
+    render(inApp(<DiscoverResults params={params()} />, true));
+
+    const savedButton = await screen.findByRole("button", {
+      name: "Save Saved movie",
+    });
+    await waitFor(function () {
+      expect(savedButton).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(savedButton).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Save New movie" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("matches saved items by category as well as id", async function () {
+    savedItems.mockResolvedValue([savedRecord("books", "1")]);
+    request.mockResolvedValue(
+      makeResponse([makeItem({ external_id: "1", title: "Movie 1" })]),
+    );
+    render(inApp(<DiscoverResults params={params()} />, true));
+
+    await screen.findByText("Movie 1");
+    await waitFor(function () {
+      expect(savedItems).toHaveBeenCalled();
+    });
+    expect(
+      screen.getByRole("button", { name: "Save Movie 1" }),
+    ).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("still shows results when the saved list cannot be loaded", async function () {
+    savedItems.mockRejectedValue(new Error("Server error"));
+    request.mockResolvedValue(makeResponse([makeItem()]));
+    render(inApp(<DiscoverResults params={params()} />, true));
+
+    expect(await screen.findByText("Fight Club")).toBeInTheDocument();
+    expect(screen.queryByText("Server error")).toBeNull();
   });
 });

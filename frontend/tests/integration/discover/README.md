@@ -2,12 +2,22 @@
 
 Owner: Nathan.
 
-Add .spec.ts files here as the feature is implemented.
+`discover.spec.ts` runs four scenarios, on desktop and mobile, against the real
+Next.js and FastAPI test servers and the shared catalog test data:
 
-Cover: Search and filter requests through the frontend, pagination, and navigation to Detail.
+1. Searching through the real `/items` endpoint, with the proxy's results matching
+   FastAPI's, and cards linking to Detail.
+2. The category and search kept in the URL, the category's filter, and the back
+   button restoring the earlier search.
+3. The no-results message.
+4. Saving with a card's bookmark: the guest login prompt, a real login that goes
+   to Home, saving from Discover, the item in My Lists, and the saved bookmark on
+   the next search.
 
-Use the isolated test API and database. Check desktop and mobile behavior.
-Coordinate catalog fixtures with the shared API launcher when provider data is needed.
+Run only these tests from `frontend/`:
 
-This folder currently contains planning notes, not completed tests.
+```bash
+npx playwright test tests/integration/discover
+```
+
 See [the team testing guide](../../README.md) for commands and shared rules.
