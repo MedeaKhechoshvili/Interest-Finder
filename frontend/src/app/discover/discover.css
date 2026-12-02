@@ -102,6 +102,107 @@
   background: var(--muted);
   animation: discover-pulse 1.4s ease-in-out infinite;
 }
+
+/* all categories: horizontal cards with a thumbnail column on the left */
+.discover-grid[data-layout="all"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.discover-grid[data-layout="all"] .item-card {
+  display: grid;
+  grid-template-columns: clamp(96px, 32%, 240px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  padding: 16px;
+}
+.discover-grid[data-layout="all"] .item-card-image {
+  aspect-ratio: auto;
+  overflow: visible;
+}
+/* posters, covers and albums keep their own shape, centered in the column */
+.discover-grid[data-layout="all"] .item-card-image img {
+  position: static;
+  display: block;
+  width: min(100%, calc(120% * var(--image-ratio, 0.75)));
+  height: auto;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+/* wide photos fill the column with a modest crop */
+.discover-grid[data-layout="all"] .item-card-image[data-shape="landscape"] img {
+  width: 100%;
+  aspect-ratio: var(--frame-ratio);
+  object-fit: cover;
+}
+/* keep a calm space until the image size is known */
+.discover-grid[data-layout="all"] .item-card-image[data-shape="loading"] img {
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  background: var(--muted);
+  color: transparent;
+}
+.discover-grid[data-layout="all"] .item-card-body {
+  padding: 0;
+}
+.discover-grid[data-layout="all"] .item-card-placeholder {
+  position: static;
+  aspect-ratio: 4 / 5;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  text-align: center;
+}
+.discover-grid[data-layout="all"] .item-card-placeholder svg {
+  width: 28px;
+  height: 28px;
+}
+.discover-grid[data-layout="all"] .discover-skeleton {
+  aspect-ratio: auto;
+  height: 236px;
+}
+
+/* one category: every frame in a row has the same shape, so titles line up */
+.discover-grid:not([data-layout="all"]) .item-card-category {
+  display: none;
+}
+.discover-grid[data-layout="music"] .item-card-image {
+  aspect-ratio: 1 / 1;
+}
+.discover-grid[data-layout="movies"] .item-card-image {
+  aspect-ratio: 2 / 3;
+}
+/* books sit on a light mat with even space around the whole cover */
+.discover-grid[data-layout="books"] .item-card-image {
+  aspect-ratio: 3 / 4;
+  background: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.discover-grid[data-layout="books"] .item-card-image img {
+  inset: 14px;
+  width: calc(100% - 28px);
+  height: calc(100% - 28px);
+}
+/* attractions get a landscape preview */
+.discover-grid[data-layout="attractions"] .item-card-image {
+  aspect-ratio: 3 / 2;
+}
+.discover-grid[data-layout="attractions"] .item-card-image img {
+  object-fit: cover;
+}
+/* a tall landmark stays whole, with a soft copy of itself filling the sides */
+.discover-grid[data-layout="attractions"] .item-card-image[data-shape="portrait"] img {
+  object-fit: contain;
+}
+.discover-grid .item-card-image img.item-card-backdrop {
+  display: none;
+}
+.discover-grid[data-layout="attractions"] .item-card-image img.item-card-backdrop {
+  display: block;
+  object-fit: cover;
+  filter: blur(14px);
+  opacity: 0.6;
+  transform: scale(1.15);
+}
+
 @keyframes discover-pulse {
   50% {
     opacity: 0.5;
@@ -161,6 +262,13 @@
   font-size: 0.875rem;
 }
 
+/* one card per row once two would squeeze the text */
+@media (max-width: 900px) {
+  .discover-grid[data-layout="all"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 760px) {
   .discover-page {
     padding-top: 32px;
@@ -176,6 +284,16 @@
   .discover-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
+  }
+  .discover-grid[data-layout="all"] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  /* a compact thumbnail leaves room for long titles to wrap */
+  .discover-grid[data-layout="all"] .item-card {
+    grid-template-columns: clamp(88px, 30%, 120px) minmax(0, 1fr);
+    gap: 14px;
+    padding: 14px;
   }
   .discover-pagination {
     gap: 8px;

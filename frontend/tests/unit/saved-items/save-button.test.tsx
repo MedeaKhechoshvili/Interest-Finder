@@ -277,4 +277,35 @@ describe("SaveButton", () => {
       await screen.findByText("Added to your Planned list."),
     ).toBeInTheDocument();
   });
+
+  it("gives the parent the new saved record", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+
+    render(<SaveButton {...defaultProps} onSaved={onSaved} />);
+
+    await user.click(screen.getByRole("button", { name: "Save item to My Lists" }));
+
+    await screen.findByText("Added to your Planned list.");
+    expect(onSaved).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 10, item_id: 123, status: "planned" }),
+      false,
+    );
+  });
+
+  it("gives the parent the existing record after a duplicate save", async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn();
+    const existing = { id: 11, user_id: 1, item_id: 123, status: "completed" };
+
+    createSavedItem.mockRejectedValue(new Error("Item already saved"));
+    getSavedItems.mockResolvedValue([existing]);
+
+    render(<SaveButton {...defaultProps} onSaved={onSaved} />);
+
+    await user.click(screen.getByRole("button", { name: "Save item to My Lists" }));
+
+    await screen.findByText("This item is already in your list.");
+    expect(onSaved).toHaveBeenCalledWith(existing, true);
+  });
 });

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api";
 import { categoryLabel, discoverUrl, itemsApiPath } from "@/lib/catalog";
 import type { DiscoverParams, ItemsResponse } from "@/lib/catalog";
+import { discoverDetailHref } from "@/lib/detail-return";
 
 interface DiscoverResultsProps {
   params: DiscoverParams;
@@ -24,6 +25,8 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const apiPath = itemsApiPath(params);
+  // the card layout follows the selected category
+  const layout = params.category ?? "all";
 
   useEffect(
     function () {
@@ -62,7 +65,11 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
         <p className="discover-summary" role="status">
           Loading results...
         </p>
-        <div className="discover-grid" aria-hidden="true">
+        <div
+          className="discover-grid"
+          data-layout={layout}
+          aria-hidden="true"
+        >
           {[1, 2, 3, 4, 5, 6, 7, 8].map(function (number) {
             return <div className="discover-skeleton" key={number} />;
           })}
@@ -148,12 +155,13 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
         Showing {first}–{last} of {meta.total.toLocaleString("en-US")} results
         in {scope}
       </p>
-      <div className="discover-grid">
+      <div className="discover-grid" data-layout={layout}>
         {items.map(function (item, index) {
           return (
             <ItemCard
               key={item.category + ":" + item.external_id}
               item={item}
+              href={discoverDetailHref(item, params)}
               eagerImage={index < 4}
             />
           );

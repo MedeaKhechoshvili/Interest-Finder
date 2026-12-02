@@ -1,21 +1,30 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { BookOpen, Film, MapPin, Music } from "lucide-react";
 
 import { apiRequest } from "@/lib/api";
-import SaveButton from "@/components/save-button";
-import ReviewPanel from "@/components/reviews/review-panel";
+import ItemListStatus from "@/components/item-list-status";
+import ReviewPanel, {
+  type ReviewEligibility,
+} from "@/components/reviews/review-panel";
 import type { CatalogCategory } from "@/lib/saved-items";
+import { useSavedItem } from "@/lib/use-saved-item";
+
+import { categoryLabel } from "@/lib/catalog";
+import { getDetailReturn } from "@/lib/detail-return";
 
 import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
+
+import "./item-detail.css";
 
 type CatalogItem = {
   id: number | null;
@@ -66,6 +75,39 @@ function formatDetail(value: unknown): string | null {
   return null;
 }
 
+// Images at least this much wider than tall sit above the text
+const WIDE_IMAGE_RATIO = 1.25;
+
+const placeholderIcons: Record<CatalogCategory, typeof Film> = {
+  movies: Film,
+  books: BookOpen,
+  music: Music,
+  attractions: MapPin,
+};
+
+// One line under the title, built from fields the item already has
+function metadataLine(item: CatalogItem): string {
+  const details = item.details ?? {};
+  const year = item.year_or_date ? item.year_or_date.slice(0, 4) : "";
+  const parts: Record<CatalogCategory, unknown[]> = {
+    movies: [details.director, year],
+    books: [details.authors, year],
+    music: [details.artist, year],
+    attractions: [details.city, details.attraction_type],
+  };
+
+  return parts[item.category]
+    .map((part) => formatDetail(part))
+    .filter((part): part is string => Boolean(part))
+    .join(" · ");
+}
+
+// Turn a key such as runtime_minutes into "Runtime minutes"
+function detailLabel(key: string): string {
+  const words = key.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 // Display proper provider names
 function getProviderName(provider: string): string {
   const names: Record<string, string> = {
@@ -102,11 +144,23 @@ export default function ItemDetailPage() {
     externalId: string;
   }>();
 
+  // the back link follows where the item was opened from, even after a refresh
+  const searchParams = useSearchParams();
+  const back = getDetailReturn(searchParams, {
+    category: params.category,
+    external_id: params.externalId,
+  });
+
   // Item information
   const [item, setItem] = useState<CatalogItem | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageSize, setImageSize] = useState<{
+    src: string;
+    ratio: number;
+    width: number;
+  } | null>(null);
 
   // Current user information
   const [currentUserId, setCurrentUserId] = useState<
@@ -114,6 +168,33 @@ export default function ItemDetailPage() {
   >(null);
 
   const [sessionLoading, setSessionLoading] = useState(true);
+
+  const signedIn = sessionLoading ? null : currentUserId !== null;
+
+  // Current user's saved record for this item
+  const saved = useSavedItem(
+    item
+      ? {
+          itemId: item.id,
+          category: item.category,
+          externalId: item.external_id,
+        }
+      : null,
+    signedIn === true,
+  );
+
+  // Links to #reviews land on the review section once it has rendered
+  const reviewsReady =
+    item !== null && signedIn !== null && !(signedIn && saved.loading);
+  const scrolledToReviews = useRef(false);
+
+  useEffect(() => {
+    if (!reviewsReady || scrolledToReviews.current) return;
+    if (window.location.hash !== "#reviews") return;
+
+    scrolledToReviews.current = true;
+    document.getElementById("reviews")?.scrollIntoView({ block: "start" });
+  }, [reviewsReady]);
 
   // Fetch item details from FastAPI
   useEffect(() => {
@@ -222,8 +303,8 @@ export default function ItemDetailPage() {
           {error}
         </p>
 
-        <Link href="/discover" className="underline">
-          Back to Discover
+        <Link href={back.href} className="underline">
+          {back.label}
         </Link>
       </main>
     );
@@ -238,6 +319,16 @@ export default function ItemDetailPage() {
     );
   }
 
+  let eligibility: ReviewEligibility = "checking";
+
+  if (saved.savedItem) {
+    eligibility = saved.savedItem.status;
+  } else if (saved.known) {
+    eligibility = "unsaved";
+  } else if (saved.error) {
+    eligibility = "unknown";
+  }
+
   // Format category-specific information
   const details = Object.entries(item.details ?? {})
     .map(
@@ -249,30 +340,56 @@ export default function ItemDetailPage() {
         entry[1] !== null
     );
 
+  if (item.year_or_date) {
+    details.unshift(["date", item.year_or_date]);
+  }
+
+  const meta = metadataLine(item);
+  const hasImage = Boolean(item.image_url) && !imageFailed;
+
+  // The real image proportions decide the layout once the image loads
+  const loadedSize =
+    hasImage && imageSize?.src === item.image_url ? imageSize : null;
+  const ratio = loadedSize ? loadedSize.ratio : null;
+
+  let layout = "beside";
+
+  if (hasImage && ratio === null) {
+    layout = "loading";
+  } else if (ratio !== null && ratio >= WIDE_IMAGE_RATIO) {
+    layout = "wide";
+  }
+
+  const PlaceholderIcon = placeholderIcons[item.category];
+  const hasCommunityRating =
+    item.community_rating !== null && item.community_review_count > 0;
+
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
       {/* Back navigation */}
       <Link
-        href="/discover"
+        href={back.href}
         className="mb-6 inline-block underline"
       >
-        ← Back to Discover
+        ← {back.label}
       </Link>
 
       {/* Item information card */}
       <Card className="w-full min-w-0">
-        <CardHeader>
-          <p className="text-sm capitalize text-muted-foreground">
-            {item.category}
-          </p>
+        <CardHeader className="item-detail-header">
+          <div className="item-detail-heading">
+            <p className="item-detail-eyebrow">
+              {categoryLabel(item.category)}
+            </p>
 
-          <CardTitle className="text-3xl">
-            {item.title}
-          </CardTitle>
+            <h1 className="item-detail-title">{item.title}</h1>
 
-          {/* Sivan's Save Button */}
+            {meta ? <p className="item-detail-meta">{meta}</p> : null}
+          </div>
+
+          {/* Sivan's Save Button, then the list status */}
           <div
-            className="mt-4
+            className="item-detail-actions
               [&_button]:rounded-md
               [&_button]:bg-primary
               [&_button]:px-4
@@ -287,103 +404,103 @@ export default function ItemDetailPage() {
               [&_p]:text-sm
               [&_p]:text-muted-foreground"
           >
-            <SaveButton
+            <ItemListStatus
               key={`${item.category}-${item.external_id}`}
               itemId={item.id}
               category={item.category}
               externalId={item.external_id}
+              signedIn={signedIn}
+              saved={saved}
             />
           </div>
         </CardHeader>
 
         <CardContent>
-          <div className="grid gap-8 md:grid-cols-3">
-            {/* Item image */}
-            <div>
-              {item.image_url && !imageFailed ? (
+          <div className="item-detail-body" data-layout={layout}>
+            {/* Item artwork, shown whole at its own proportions */}
+            <div
+              className="item-detail-media"
+              style={
+                loadedSize
+                  ? ({
+                      "--image-ratio": loadedSize.ratio,
+                      "--image-width": loadedSize.width + "px",
+                    } as CSSProperties)
+                  : undefined
+              }
+            >
+              {hasImage && item.image_url ? (
                 <img
                   src={item.image_url}
                   alt={item.title}
+                  onLoad={(event) => {
+                    const image = event.currentTarget;
+
+                    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+                      setImageSize({
+                        src: image.getAttribute("src") ?? "",
+                        ratio: image.naturalWidth / image.naturalHeight,
+                        width: image.naturalWidth,
+                      });
+                    }
+                  }}
                   onError={() => setImageFailed(true)}
-                  className="w-full rounded-lg object-cover"
                 />
               ) : (
-                <div className="flex aspect-square items-center justify-center rounded-lg bg-muted p-4 text-center">
-                  No image available
+                <div className="item-detail-placeholder">
+                  <PlaceholderIcon aria-hidden="true" />
+                  <span>No image available</span>
                 </div>
               )}
             </div>
 
             {/* Main item details */}
-            <div className="space-y-5 md:col-span-2">
-              {/* Release date */}
-              {item.year_or_date && (
-                <p>
-                  <strong>Date:</strong>{" "}
-                  {item.year_or_date}
-                </p>
-              )}
-
-              {/* Description */}
+            <div className="item-detail-info">
               <section>
-                <h2 className="mb-2 text-xl font-semibold">
-                  Description
-                </h2>
-
-                <p className="leading-relaxed">
-                  {item.description ||
-                    "No description available."}
+                <h2 className="item-detail-section-title">Description</h2>
+                <p className="item-detail-description">
+                  {item.description || "No description available."}
                 </p>
               </section>
 
-              {/* Ratings */}
               <section>
-                <h2 className="mb-2 text-xl font-semibold">
-                  Ratings
-                </h2>
-
-                <div className="space-y-1">
-                  <p>
-                    <strong>
-                      {getProviderName(item.provider)} Rating:
-                    </strong>{" "}
-                    {formatRating(
-                      item.source_rating,
-                      item.provider
+                <h2 className="item-detail-section-title">Ratings</h2>
+                <ul className="item-detail-ratings">
+                  {item.source_rating !== null ? (
+                    <li>
+                      <strong>{getProviderName(item.provider)} rating:</strong>{" "}
+                      {formatRating(item.source_rating, item.provider)}
+                      {item.source_rating_count
+                        ? ` (${item.source_rating_count.toLocaleString("en-US")} ratings)`
+                        : ""}
+                    </li>
+                  ) : null}
+                  <li>
+                    {hasCommunityRating && item.community_rating !== null ? (
+                      <>
+                        <strong>InterestFinder community:</strong>{" "}
+                        {item.community_rating.toFixed(2)}/5 from{" "}
+                        {item.community_review_count}{" "}
+                        {item.community_review_count === 1 ? "review" : "reviews"}
+                      </>
+                    ) : (
+                      "No community ratings yet."
                     )}
-                  </p>
-
-                  <p>
-                    <strong>Community Rating:</strong>{" "}
-                    {item.community_rating !== null
-                      ? `${item.community_rating.toFixed(2)}/5`
-                      : "Not rated"}
-                  </p>
-
-                  <p>
-                    <strong>Community Reviews:</strong>{" "}
-                    {item.community_review_count}
-                  </p>
-                </div>
+                  </li>
+                </ul>
               </section>
 
-              {/* Additional details */}
               {details.length > 0 && (
                 <section>
-                  <h2 className="mb-2 text-xl font-semibold">
-                    Additional Details
-                  </h2>
-
-                  <div className="space-y-2">
+                  <h2 className="item-detail-section-title">Details</h2>
+                  <dl className="item-detail-facts">
                     {details.map(([key, value]) => (
-                      <p key={key}>
-                        <strong className="capitalize">
-                          {key.replaceAll("_", " ")}:
-                        </strong>{" "}
-                        {value}
-                      </p>
+                      <div key={key}>
+                        <dt>{detailLabel(key)}</dt>
+                        <dd>{value}</dd>
+                      </div>
                     ))}
-                  </div>
+                  </dl>
                 </section>
               )}
             </div>
@@ -392,7 +509,7 @@ export default function ItemDetailPage() {
       </Card>
 
       {/* Yousuf's ReviewPanel */}
-      <div className="mt-8">
+      <div id="reviews" className="mt-8 scroll-mt-6">
         {item.id !== null ? (
           sessionLoading ? (
             <p>Checking login status...</p>
@@ -401,6 +518,9 @@ export default function ItemDetailPage() {
               key={item.id}
               itemId={item.id}
               currentUserId={currentUserId}
+              eligibility={
+                currentUserId !== null ? eligibility : undefined
+              }
             />
           )
         ) : (

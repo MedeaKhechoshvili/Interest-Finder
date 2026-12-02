@@ -9,10 +9,26 @@ import ReviewList from "./review-list";
 import { fetchReviews } from "./reviews-api";
 import type { Review } from "./types";
 
+// where the signed-in user's saved record stands for this item
+export type ReviewEligibility =
+    | "checking"
+    | "unknown"
+    | "unsaved"
+    | "planned"
+    | "completed";
+
 interface ReviewPanelProps {
     itemId: number; // the local catalog id, not the external id
     currentUserId: number | null; // null for guests
+    eligibility?: ReviewEligibility; // left out when the page does not know it
 }
+
+const eligibilityText: Record<Exclude<ReviewEligibility, "completed">, string> = {
+    checking: "Checking whether you can review this item...",
+    unknown: "We couldn't check your list, so the review form is hidden for now.",
+    unsaved: "Save this item and mark it as completed to write a review.",
+    planned: "Mark this item as completed to write a review.",
+};
 
 export default function ReviewPanel(props: ReviewPanelProps) {
     const pathname = usePathname();
@@ -69,11 +85,19 @@ export default function ReviewPanel(props: ReviewPanelProps) {
 
 
     let hasOwnReview = false;
+    let shownReviews = reviews;
 
     if (reviews !== null && props.currentUserId !== null) {
-        hasOwnReview = reviews.some(function (review) {
+        const own = reviews.filter(function (review) {
             return review.user_id === props.currentUserId;
         });
+        const others = reviews.filter(function (review) {
+            return review.user_id !== props.currentUserId;
+        });
+
+        // the user's own review comes first so its controls are easy to find
+        hasOwnReview = own.length > 0;
+        shownReviews = [...own, ...others];
     }
 
     let formArea = null;
@@ -93,13 +117,21 @@ export default function ReviewPanel(props: ReviewPanelProps) {
             );
         } else if (hasOwnReview) {
             formArea = <p>You have already reviewed this item.</p>;
+        } else if (props.eligibility && props.eligibility !== "completed") {
+            formArea = (
+                <p className="text-sm text-muted-foreground" role="status">
+                    {eligibilityText[props.eligibility]}
+                </p>
+            );
         } else {
             formArea = (
                 <div className="space-y-2">
                     <h3 className="text-lg">Write a review</h3>
-                    <p className="text-sm text-muted-foreground">
-                        You can review items you have marked as completed in My Lists.
-                    </p>
+                    {props.eligibility === undefined ? (
+                        <p className="text-sm text-muted-foreground">
+                            You can review items you have marked as completed in My Lists.
+                        </p>
+                    ) : null}
                     <ReviewForm itemId={props.itemId} onCreated={handleCreated} />
                 </div>
             );
@@ -118,9 +150,9 @@ export default function ReviewPanel(props: ReviewPanelProps) {
 
             {error ? <p role="alert">{error}</p> : null}
             {reviews === null && !error ? <p>Loading reviews...</p> : null}
-            {reviews ? (
+            {shownReviews ? (
                 <ReviewList
-                    reviews={reviews}
+                    reviews={shownReviews}
                     currentUserId={props.currentUserId}
                     onUpdated={handleUpdated}
                     onDeleted={handleDeleted}

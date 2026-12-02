@@ -11,6 +11,8 @@ import {
   providerRatingText,
 } from "@/lib/catalog";
 import type { CatalogItem, Category } from "@/lib/catalog";
+import { imageSizeStyle, readImageSize } from "@/lib/image-shape";
+import type { ImageSize } from "@/lib/image-shape";
 import "./item-card.css";
 
 interface ItemCardProps {
@@ -19,6 +21,8 @@ interface ItemCardProps {
   actions?: ReactNode;
   // the first cards on a page can load their images right away
   eagerImage?: boolean;
+  // a detail link that remembers where the card was shown
+  href?: string;
 }
 
 const placeholderIcons: Record<Category, typeof Film> = {
@@ -31,6 +35,8 @@ const placeholderIcons: Record<Category, typeof Film> = {
 export default function ItemCard(props: ItemCardProps) {
   const item = props.item;
   const [imageFailed, setImageFailed] = useState(false);
+  // the real proportions decide how each discover view frames the image
+  const [imageSize, setImageSize] = useState<ImageSize | null>(null);
   const subtitle = itemSubtitle(item);
   const rating = providerRatingText(item);
   const PlaceholderIcon = placeholderIcons[item.category];
@@ -42,18 +48,41 @@ export default function ItemCard(props: ItemCardProps) {
     </div>
   );
 
-  if (item.image_url && !imageFailed) {
+  const hasImage = Boolean(item.image_url) && !imageFailed;
+  let shape = "none";
+
+  if (hasImage) {
+    shape = imageSize ? imageSize.shape : "loading";
+  }
+
+  if (item.image_url && hasImage) {
+    // a soft copy of a tall landmark fills the space around it in wide frames
+    let backdrop = null;
+
+    if (item.category === "attractions" && shape === "portrait") {
+      backdrop = (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="item-card-backdrop" src={item.image_url} alt="" />
+      );
+    }
+
     image = (
-      // provider images come from many hosts, so a plain img is used
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={item.image_url}
-        alt=""
-        loading={props.eagerImage ? "eager" : "lazy"}
-        onError={function () {
-          setImageFailed(true);
-        }}
-      />
+      <>
+        {backdrop}
+        {/* provider images come from many hosts, so a plain img is used */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={item.image_url}
+          alt=""
+          loading={props.eagerImage ? "eager" : "lazy"}
+          onLoad={function (event) {
+            setImageSize(readImageSize(event.currentTarget));
+          }}
+          onError={function () {
+            setImageFailed(true);
+          }}
+        />
+      </>
     );
   }
 
@@ -65,15 +94,20 @@ export default function ItemCard(props: ItemCardProps) {
 
   return (
     <article className="item-card">
-      <div className="item-card-image">
+      <div
+        className="item-card-image"
+        data-category={item.category}
+        data-shape={shape}
+        style={imageSizeStyle(imageSize)}
+      >
         {image}
+      </div>
+      <div className="item-card-body">
         <span className="item-card-category">
           {categoryLabel(item.category)}
         </span>
-      </div>
-      <div className="item-card-body">
         <h3 className="item-card-title">
-          <Link href={itemHref(item)} className="item-card-link">
+          <Link href={props.href ?? itemHref(item)} className="item-card-link">
             {item.title}
           </Link>
         </h3>

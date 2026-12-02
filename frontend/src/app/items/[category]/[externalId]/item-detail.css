@@ -1,0 +1,199 @@
+/* item detail: the artwork's own shape decides the layout */
+.item-detail-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 32px;
+}
+
+.item-detail-heading {
+  min-width: 0;
+  flex: 1 1 320px;
+}
+
+.item-detail-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.item-detail-title {
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.item-detail-meta {
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.item-detail-actions {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+.item-detail-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.item-detail-media {
+  width: 100%;
+  min-width: 0;
+}
+
+/* the image keeps its proportions, rounds its own corners,
+   and is never enlarged more than half again its real size */
+.item-detail-media img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 12px;
+}
+
+/* phones: cap tall artwork so the description is close by */
+.item-detail-body[data-layout="beside"] .item-detail-media img {
+  width: min(
+    100%,
+    calc(min(420px, 60svh) * var(--image-ratio, 1)),
+    calc(var(--image-width, 340px) * 1.5)
+  );
+}
+
+/* phones: wide photos fill the available width */
+.item-detail-body[data-layout="wide"] .item-detail-media img {
+  width: 100%;
+}
+
+/* while the size is unknown, keep a calm space and hide the image */
+.item-detail-body[data-layout="loading"] .item-detail-media {
+  position: relative;
+  width: 320px;
+  max-width: 100%;
+  margin: 0 auto;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--muted);
+}
+
+.item-detail-body[data-layout="loading"] .item-detail-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+}
+
+.item-detail-placeholder {
+  display: flex;
+  width: 280px;
+  max-width: 100%;
+  margin: 0 auto;
+  aspect-ratio: 3 / 4;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.item-detail-placeholder svg {
+  width: 40px;
+  height: 40px;
+}
+
+.item-detail-info {
+  display: grid;
+  min-width: 0;
+  gap: 28px;
+  overflow-wrap: anywhere;
+}
+
+.item-detail-section-title {
+  margin-bottom: 8px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: bold;
+}
+
+.item-detail-description {
+  max-width: 70ch;
+  line-height: 1.7;
+}
+
+.item-detail-ratings {
+  display: grid;
+  gap: 4px;
+  line-height: 1.6;
+}
+
+.item-detail-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+
+.item-detail-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
+  gap: 16px;
+  line-height: 1.5;
+}
+
+.item-detail-facts dt {
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.item-detail-facts dd {
+  margin: 0;
+}
+
+@media (min-width: 768px) {
+  /* portrait and square artwork sits beside the text, tops aligned */
+  .item-detail-body[data-layout="beside"],
+  .item-detail-body[data-layout="loading"] {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .item-detail-body[data-layout="beside"] .item-detail-media {
+    width: auto;
+  }
+
+  .item-detail-body[data-layout="loading"] .item-detail-media,
+  .item-detail-body[data-layout="beside"] .item-detail-media img,
+  .item-detail-body[data-layout="beside"] .item-detail-placeholder {
+    margin: 0;
+  }
+
+  .item-detail-body[data-layout="beside"] .item-detail-media img {
+    width: min(
+      340px,
+      calc(520px * var(--image-ratio, 1)),
+      calc(var(--image-width, 340px) * 1.5)
+    );
+  }
+
+  /* wide photos sit centered above the text, at most 760px wide and 320px tall */
+  .item-detail-body[data-layout="wide"] .item-detail-media img {
+    width: min(100%, 760px, calc(320px * var(--image-ratio, 1)));
+  }
+}

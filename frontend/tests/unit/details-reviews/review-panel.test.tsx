@@ -229,4 +229,89 @@ describe("ReviewPanel", function () {
         expect(await screen.findByText("Review for item six")).toBeInTheDocument();
         expect(fetchReviews).toHaveBeenLastCalledWith(6);
     });
+
+    it("explains why the form is hidden for an item that is not saved", async function () {
+        render(<ReviewPanel itemId={5} currentUserId={7} eligibility="unsaved" />);
+
+        expect(
+            await screen.findByText(
+                "Save this item and mark it as completed to write a review.",
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Post review" })).toBeNull();
+    });
+
+    it("asks the user to complete a planned item before reviewing", async function () {
+        render(<ReviewPanel itemId={5} currentUserId={7} eligibility="planned" />);
+
+        expect(
+            await screen.findByText("Mark this item as completed to write a review."),
+        ).toBeInTheDocument();
+        expect(screen.queryByLabelText("Review (optional)")).toBeNull();
+    });
+
+    it("waits while the list status is checked, and hides the form if it fails", async function () {
+        const { rerender } = render(
+            <ReviewPanel itemId={5} currentUserId={7} eligibility="checking" />,
+        );
+
+        expect(
+            await screen.findByText("Checking whether you can review this item..."),
+        ).toBeInTheDocument();
+
+        rerender(<ReviewPanel itemId={5} currentUserId={7} eligibility="unknown" />);
+
+        expect(screen.getByText(/couldn't check your list/)).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Post review" })).toBeNull();
+    });
+
+    it("shows the form once the item is completed", async function () {
+        const { rerender } = render(
+            <ReviewPanel itemId={5} currentUserId={7} eligibility="planned" />,
+        );
+
+        await screen.findByText("Mark this item as completed to write a review.");
+
+        rerender(<ReviewPanel itemId={5} currentUserId={7} eligibility="completed" />);
+
+        expect(screen.getByText("Write a review")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Post review" })).toBeInTheDocument();
+        expect(screen.queryByText(/items you have marked as completed/)).toBeNull();
+        expect(fetchReviews).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the user's own review with its controls even after moving back to planned", async function () {
+        fetchReviews.mockResolvedValue([makeReview(), ownReview]);
+
+        render(<ReviewPanel itemId={5} currentUserId={7} eligibility="planned" />);
+
+        expect(
+            await screen.findByText("You have already reviewed this item."),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+    });
+
+    it("lists the user's own review first", async function () {
+        fetchReviews.mockResolvedValue([makeReview(), ownReview]);
+
+        render(<ReviewPanel itemId={5} currentUserId={7} eligibility="completed" />);
+
+        await screen.findByText("My own review");
+
+        const items = screen.getAllByRole("listitem");
+        expect(items[0]).toHaveTextContent("My own review");
+        expect(items[1]).toHaveTextContent("Someone else's review");
+    });
+
+    it("keeps the backend order for guests", async function () {
+        fetchReviews.mockResolvedValue([makeReview(), ownReview]);
+
+        render(<ReviewPanel itemId={5} currentUserId={null} />);
+
+        await screen.findByText("My own review");
+
+        const items = screen.getAllByRole("listitem");
+        expect(items[0]).toHaveTextContent("Someone else's review");
+    });
 });

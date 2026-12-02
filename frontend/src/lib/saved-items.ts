@@ -97,3 +97,20 @@ export async function resolveCatalogItemId(
 
   return resolvedId;
 }
+
+/** Find the saved record for one catalog item, by local ID or by provider ID. */
+export function findSavedItem(
+  savedItems: SavedItem[],
+  itemId: number | null | undefined,
+  category: CatalogCategory,
+  externalId: string,
+): SavedItem | null {
+  return (
+    savedItems.find(
+      (savedItem) =>
+        (typeof itemId === "number" && savedItem.item_id === itemId) ||
+        (savedItem.catalog_item?.category === category &&
+          savedItem.catalog_item?.external_id === externalId),
+    ) ?? null
+  );
+}

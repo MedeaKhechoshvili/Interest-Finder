@@ -7,6 +7,7 @@ import {
   getSavedItems,
   resolveCatalogItemId,
   type CatalogCategory,
+  type SavedItem,
 } from "@/lib/saved-items";
 
 export interface SaveButtonProps {
@@ -19,6 +20,8 @@ export interface SaveButtonProps {
   isSaved?: boolean;
   /** Lets the parent keep its own item-card state in sync after a save. */
   onSavedChange?: (isSaved: boolean) => void;
+  /** Gives the parent the saved record, including one that already existed. */
+  onSaved?: (savedItem: SavedItem, alreadySaved: boolean) => void;
 }
 
 /** Reusable save control for Discover cards and the Item Detail page. */
@@ -28,6 +31,7 @@ export default function SaveButton({
   externalId,
   isSaved = false,
   onSavedChange,
+  onSaved,
 }: SaveButtonProps) {
   const [savedLocally, setSavedLocally] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -51,9 +55,10 @@ export default function SaveButton({
       );
 
       let alreadySaved = false;
+      let savedItem: SavedItem;
 
       try {
-        await createSavedItem(catalogItemId);
+        savedItem = await createSavedItem(catalogItemId);
       } catch (error) {
         const isDuplicate =
           error instanceof Error && /already saved/i.test(error.message);
@@ -61,16 +66,21 @@ export default function SaveButton({
         if (!isDuplicate) throw error;
 
         const currentItems = await getSavedItems();
+        const existing = currentItems.find(
+          (item) => item.item_id === catalogItemId,
+        );
 
-        if (!currentItems.some((item) => item.item_id === catalogItemId)) {
+        if (!existing) {
           throw error;
         }
 
+        savedItem = existing;
         alreadySaved = true;
       }
 
       setSavedLocally(true);
       onSavedChange?.(true);
+      onSaved?.(savedItem, alreadySaved);
 
       setMessage(
         alreadySaved
