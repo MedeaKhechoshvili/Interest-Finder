@@ -3,7 +3,7 @@
 This calls the REAL provider APIs, so it is not part of the automated tests.
 Run it from the top level of the repository with the virtual environment active:
 
-    python scripts/try_providers.py
+    uv run --locked python scripts/try_providers.py
 """
 
 import asyncio

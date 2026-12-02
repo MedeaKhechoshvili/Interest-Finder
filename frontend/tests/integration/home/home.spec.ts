@@ -32,13 +32,14 @@ test("home loads the real api response and follows the desktop and mobile design
   const direct = await request.get("http://127.0.0.1:8001/api/v1/home");
   expect(direct.status()).toBe(200);
   expect((await direct.json()).data).toEqual(home.data);
-  await expect(page.getByRole("article")).toHaveCount(8);
+  await expect(page.getByRole("article")).toHaveCount(4);
   await expect(
     page.getByRole("heading", { name: "Popular Right Now" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Recommended for You" }),
   ).toBeVisible();
+  await expect(page.getByText("Log in to get recommendations")).toBeVisible();
   await expect(
     page.getByRole("link", { name: "View details for The Silent Forest" }),
   ).toHaveAttribute("href", "/items/books/books-home-1");
@@ -74,7 +75,7 @@ test("search and browse links lead to supported discover parameters", async func
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page).toHaveURL(/\/discover\?q=quiet\+forest$/);
   await page.goto("/");
-  await expect(page.getByRole("article")).toHaveCount(8);
+  await expect(page.getByRole("article")).toHaveCount(4);
   await expect(
     page.locator(".home-categories a").filter({ hasText: "Movies" }),
   ).toHaveAttribute("href", "/discover?category=movies");
@@ -173,15 +174,17 @@ test("home bookmarks prompt guests, then save to my lists after real login", asy
   await page.goto("/");
   await expect(bookmark).toHaveAttribute("aria-pressed", "true");
   await expect(
-    page.getByRole("button", { name: "Save Lost In Stone", exact: true }),
+    page.getByRole("button", { name: "Save Cure for Wellness", exact: true }),
   ).toHaveAttribute("aria-pressed", "false");
+  // the fixture items share no creator or genre, so the real endpoint finds no close match
+  await expect(page.getByText("No close matches yet")).toBeVisible();
 });
 
 test("home remains usable at phone and tablet widths", async function ({
   page,
 }) {
   await page.goto("/");
-  await expect(page.getByRole("article")).toHaveCount(8);
+  await expect(page.getByRole("article")).toHaveCount(4);
   for (const width of [320, 768]) {
     await page.setViewportSize({ width: width, height: 900 });
     await expect(page.getByRole("searchbox")).toBeVisible();

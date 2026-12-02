@@ -133,7 +133,7 @@ describe("login form", function () {
     );
   });
 
-  it("shows registration success without adding password controls", async function () {
+  it("shows registration success with the password hidden and no reset link", async function () {
     render(<LoginForm next="/account" registered={true} expired={false} />);
     expect(screen.getByRole("status")).toHaveTextContent(
       "Your account is ready",
@@ -142,9 +142,65 @@ describe("login form", function () {
       "type",
       "password",
     );
-    expect(
-      screen.queryByRole("checkbox", { name: "Show password" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Forgot Password/i)).not.toBeInTheDocument();
+  });
+
+  it("reveals and hides the password while the user keeps typing", async function () {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(Response.json({ user: { id: 1 } }));
+    vi.stubGlobal("fetch", fetcher);
+    render(<LoginForm next="/account" registered={false} expired={false} />);
+    const password = screen.getByLabelText("Password", { exact: true });
+    const toggle = screen.getByRole("button", { name: "Show password" });
+    expect(toggle).toHaveAttribute("type", "button");
+    expect(toggle).toHaveAttribute("aria-controls", "password");
+
+    await userEvent.type(password, "valid-");
+    await userEvent.click(toggle);
+    expect(password).toHaveAttribute("type", "text");
+    expect(password).toHaveValue("valid-");
+    expect(toggle).toHaveAccessibleName("Hide password");
+
+    await userEvent.type(password, "password");
+    expect(password).toHaveValue("valid-password");
+    await userEvent.click(toggle);
+    expect(password).toHaveAttribute("type", "password");
+    expect(password).toHaveValue("valid-password");
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+    expect(password).toBeRequired();
+
+    // the toggle never submits the form
+    expect(fetcher).not.toHaveBeenCalled();
+    await userEvent.type(
+      screen.getByLabelText("Email Address"),
+      "reader@example.com",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+    await waitFor(function () {
+      expect(goToPage).toHaveBeenCalledWith("/account");
+    });
+    expect(JSON.parse(fetcher.mock.calls[0][1].body).password).toBe(
+      "valid-password",
+    );
+  });
+
+  it("works from the keyboard and hides the password again on submit", async function () {
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(function () {})));
+    render(<LoginForm next="/account" registered={false} expired={false} />);
+    const password = screen.getByLabelText("Password", { exact: true });
+    await userEvent.type(password, "secret-words");
+    await userEvent.tab();
+    expect(screen.getByRole("button", { name: "Show password" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(password).toHaveAttribute("type", "text");
+    await userEvent.keyboard(" ");
+    expect(password).toHaveAttribute("type", "password");
+    await userEvent.keyboard(" ");
+    expect(password).toHaveAttribute("type", "text");
+
+    fireEvent.submit(password.closest("form")!);
+    expect(password).toHaveAttribute("type", "password");
   });
 
   it("prevents duplicate submissions while a request is pending", async function () {
@@ -243,14 +299,54 @@ describe("registration form", function () {
       "type",
       "password",
     );
-    expect(
-      screen.queryByRole("checkbox", { name: "Show passwords" }),
-    ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
     await userEvent.click(screen.getByRole("button", { name: "Sign Up" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not connect",
     );
+  });
+});
+
+describe("registration password toggles", function () {
+  it("gives each password field its own toggle", async function () {
+    render(<RegisterForm next="/account" />);
+    fillRegistration();
+    const password = screen.getByLabelText("Password", { exact: true });
+    const confirm = screen.getByLabelText("Confirm Password");
+    const toggles = screen.getAllByRole("button", { name: "Show password" });
+    expect(toggles).toHaveLength(2);
+    expect(toggles[0]).toHaveAttribute("aria-controls", "password");
+    expect(toggles[1]).toHaveAttribute("aria-controls", "confirm-password");
+
+    await userEvent.click(toggles[0]);
+    expect(password).toHaveAttribute("type", "text");
+    expect(confirm).toHaveAttribute("type", "password");
+
+    await userEvent.click(toggles[1]);
+    expect(confirm).toHaveAttribute("type", "text");
+    await userEvent.click(toggles[0]);
+    expect(password).toHaveAttribute("type", "password");
+    expect(confirm).toHaveAttribute("type", "text");
+    expect(password).toHaveValue("valid-password");
+    expect(confirm).toHaveValue("valid-password");
+    expect(confirm).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("keeps the mismatch message while a password is shown", async function () {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<RegisterForm next="/account" />);
+    fillRegistration();
+    fireEvent.change(screen.getByLabelText("Confirm Password"), {
+      target: { value: "different" },
+    });
+    await userEvent.click(screen.getByRole("checkbox", { name: /I agree/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign Up" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Passwords do not match");
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Show password" })[1],
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Passwords do not match");
+    expect(screen.getByLabelText("Confirm Password")).toHaveValue("different");
   });
 });
 

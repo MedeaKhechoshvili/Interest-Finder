@@ -1,0 +1,10 @@
+.git
+.env*
+.venv
+venv
+**/__pycache__
+**/*.egg-info
+**/*.db
+**/*.sqlite*
+frontend
+catalog_api

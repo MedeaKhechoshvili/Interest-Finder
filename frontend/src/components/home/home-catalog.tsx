@@ -16,27 +16,13 @@ import {
 import type { HomeItem, HomeSection } from "@/lib/home";
 import { getSavedItems } from "@/lib/saved-items";
 import HomeItemCard from "./home-item-card";
+import HomeRecommendations from "./home-recommendations";
 
-function HomeRow(props: {
-  title: string;
-  id: string;
+function PopularRow(props: {
   items: HomeItem[];
   savedKeys: Set<string>;
-  recommended?: boolean;
+  onSaved: () => void;
 }) {
-  let desktopLink = "View All Popular";
-  let mobileLink = "View all";
-  let description = null;
-  if (props.recommended) {
-    desktopLink = "Refine Preferences";
-    mobileLink = "Refine";
-    description = (
-      <p className="sr-only" id="home-suggestions-description">
-        General suggestions from the featured catalog. These are not
-        personalized recommendations.
-      </p>
-    );
-  }
   let content = (
     <p className="home-row-empty">
       More discoveries will appear here soon. You can explore the catalog in
@@ -45,69 +31,62 @@ function HomeRow(props: {
   );
   if (props.items.length > 0) {
     content = (
-      <ul className="home-card-grid" aria-label={props.title}>
+      <ul
+        className="home-card-grid home-card-grid-featured"
+        aria-label="Popular Right Now"
+      >
         {props.items.map(function (item) {
           const key = getItemKey(item);
           return (
             <li key={key}>
-              <HomeItemCard item={item} saved={props.savedKeys.has(key)} />
+              <HomeItemCard
+                item={item}
+                saved={props.savedKeys.has(key)}
+                layout="horizontal"
+                onSaved={props.onSaved}
+              />
             </li>
           );
         })}
       </ul>
     );
   }
-  let describedBy;
-  if (props.recommended) {
-    describedBy = "home-suggestions-description";
-  }
   return (
-    <section
-      className="home-row"
-      aria-labelledby={props.id}
-      aria-describedby={describedBy}
-    >
+    <section className="home-row" aria-labelledby="home-popular-title">
       <div className="home-row-heading">
-        <h2 id={props.id}>{props.title}</h2>
+        <h2 id="home-popular-title">Popular Right Now</h2>
         <Link href="/discover">
-          <span className="home-row-link-desktop">{desktopLink}</span>
-          <span className="home-row-link-mobile">{mobileLink}</span>
+          <span className="home-row-link-desktop">View All Popular</span>
+          <span className="home-row-link-mobile">View all</span>
           <ArrowRight aria-hidden="true" />
         </Link>
       </div>
-      {description}
       {content}
     </section>
   );
 }
 
-function HomeLoading() {
+function PopularLoading() {
   return (
-    <div className="home-catalog" aria-busy="true">
+    <section className="home-row" aria-label="Popular Right Now">
       <p className="sr-only" role="status">
         Loading featured discoveries...
       </p>
-      {["Popular Right Now", "Recommended for You"].map(function (title) {
-        return (
-          <section className="home-row" key={title} aria-label={title}>
-            <div className="home-row-heading">
-              <h2>{title}</h2>
-            </div>
-            <ul className="home-card-grid" aria-hidden="true">
-              {homeCategories.map(function (category) {
-                return (
-                  <li className="home-card-skeleton" key={category.value}>
-                    <div />
-                    <span />
-                    <span />
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        );
-      })}
-    </div>
+      <div className="home-row-heading">
+        <h2>Popular Right Now</h2>
+      </div>
+      <ul className="home-card-grid home-card-grid-featured" aria-hidden="true">
+        {homeCategories.map(function (category) {
+          return (
+            <li className="home-card-skeleton" key={category.value}>
+              <div />
+              <span />
+              <span />
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -117,6 +96,14 @@ export default function HomeCatalog() {
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
+  const [recommendationsKey, setRecommendationsKey] = useState(0);
+
+  // a save anywhere on home can change what is recommended
+  function refreshRecommendations() {
+    setRecommendationsKey(function (previous) {
+      return previous + 1;
+    });
+  }
 
   useEffect(
     function () {
@@ -182,34 +169,32 @@ export default function HomeCatalog() {
     });
   }
 
-  if (error) {
-    return (
-      <div className="home-catalog">
-        <Alert className="home-load-error" variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-          <Button type="button" variant="outline" onClick={retry}>
-            Try again
-          </Button>
-        </Alert>
-      </div>
-    );
-  }
-  if (sections === null) {
-    return <HomeLoading />;
-  }
-  const rows = getHomeRows(sections);
+  // popular and recommended load separately, so one failing never hides the other
+  let popular;
   let availabilityMessage = null;
-  if (rows.unavailable.length > 0 && rows.popular.length > 0) {
-    availabilityMessage = (
-      <p className="home-availability" role="status">
-        Some categories are temporarily unavailable. You can still explore the
-        others.
-      </p>
+  if (error) {
+    popular = (
+      <Alert className="home-load-error" variant="destructive">
+        <AlertDescription>{error}</AlertDescription>
+        <Button type="button" variant="outline" onClick={retry}>
+          Try again
+        </Button>
+      </Alert>
     );
-  }
-  if (rows.popular.length === 0) {
-    return (
-      <div className="home-catalog">
+  } else if (sections === null) {
+    popular = <PopularLoading />;
+  } else {
+    const rows = getHomeRows(sections);
+    if (rows.unavailable.length > 0 && rows.popular.length > 0) {
+      availabilityMessage = (
+        <p className="home-availability" role="status">
+          Some categories are temporarily unavailable. You can still explore
+          the others.
+        </p>
+      );
+    }
+    if (rows.popular.length === 0) {
+      popular = (
         <section className="home-empty" aria-labelledby="home-empty-title">
           <h2 id="home-empty-title">Popular Right Now</h2>
           <p>
@@ -220,24 +205,25 @@ export default function HomeCatalog() {
             <Link href="/discover">Explore Discover</Link>
           </Button>
         </section>
-      </div>
-    );
+      );
+    } else {
+      popular = (
+        <PopularRow
+          items={rows.popular}
+          savedKeys={savedKeys}
+          onSaved={refreshRecommendations}
+        />
+      );
+    }
   }
+
   return (
-    <div className="home-catalog" aria-busy="false">
+    <div className="home-catalog" aria-busy={sections === null && !error}>
       {availabilityMessage}
-      <HomeRow
-        title="Popular Right Now"
-        id="home-popular-title"
-        items={rows.popular}
-        savedKeys={savedKeys}
-      />
-      <HomeRow
-        title="Recommended for You"
-        id="home-recommended-title"
-        items={rows.recommended}
-        savedKeys={savedKeys}
-        recommended
+      {popular}
+      <HomeRecommendations
+        refreshKey={recommendationsKey}
+        onSaved={refreshRecommendations}
       />
     </div>
   );

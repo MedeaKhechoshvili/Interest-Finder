@@ -3,6 +3,7 @@ import { apiRequest } from "@/lib/api";
 import {
   createSavedItem,
   deleteSavedItem,
+  findSavedItem,
   getSavedItems,
   resolveCatalogItemId,
   updateSavedItemStatus,
@@ -127,4 +128,26 @@ describe("saved-items API helpers", function () {
       );
     },
   );
+});
+
+describe("findSavedItem", function () {
+  const other = {
+    ...savedItem,
+    id: 32,
+    item_id: 13,
+    catalog_item: { ...savedItem.catalog_item, id: 13, external_id: "book-13" },
+  };
+
+  it("finds the record by the local catalog ID", function () {
+    expect(findSavedItem([other, savedItem], 12, "books", "unused")).toBe(savedItem);
+  });
+
+  it("falls back to the category and provider ID when there is no local ID", function () {
+    expect(findSavedItem([other, savedItem], null, "books", "book-12")).toBe(savedItem);
+  });
+
+  it("returns null when the item is not saved", function () {
+    expect(findSavedItem([other], 12, "books", "book-12")).toBeNull();
+    expect(findSavedItem([savedItem], 99, "movies", "book-12")).toBeNull();
+  });
 });

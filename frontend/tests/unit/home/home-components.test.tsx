@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { it, describe, expect, vi, beforeEach } from "vitest";
 import HomeCatalog from "@/components/home/home-catalog";
@@ -22,6 +22,20 @@ vi.mock("next/link", function () {
   };
 });
 const book = readHomeSections(fixture)[1].items[0];
+const lostInStone = readHomeSections(fixture)[1].items[1];
+const midnightExpress = readHomeSections(fixture)[0].items[1];
+
+function recommendationsResponse(entries: [typeof book, string][]) {
+  return {
+    data: {
+      items: entries.map(function ([item, reason]) {
+        return { item: item, reason: reason, score: 3 };
+      }),
+      has_activity: true,
+    },
+    request_id: "r1",
+  };
+}
 
 // a saved-item response in the shape returned by GET /saved-items/
 const savedBook = {
@@ -46,6 +60,7 @@ const savedBook = {
 
 beforeEach(function () {
   vi.mocked(apiRequest).mockReset();
+  window.history.replaceState(null, "", "/");
 });
 
 function renderSignedInCard() {
@@ -72,22 +87,35 @@ describe("home catalog", function () {
       "Loading featured discoveries",
     );
   });
-  it("loads backend data and renders two distinct rows", async function () {
+  it("loads popular items and asks guests to log in for recommendations", async function () {
     vi.mocked(apiRequest).mockResolvedValue(fixture);
     renderCatalog();
     await screen.findByRole("article", { name: "Cure for Wellness" });
     expect(apiRequest).toHaveBeenCalledWith("/home");
-    expect(screen.getAllByRole("article")).toHaveLength(8);
+    expect(apiRequest).not.toHaveBeenCalledWith("/recommendations/");
+    expect(screen.getAllByRole("article")).toHaveLength(4);
     expect(
       screen.getByRole("heading", { name: "Recommended for You" }),
     ).toBeVisible();
-    expect(
-      screen.getByText(/not personalized recommendations/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Log in to get recommendations")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Log in" })).toHaveAttribute(
+      "href",
+      "/login?next=%2F",
+    );
     expect(
       screen.getByRole("link", { name: "Explore The Silent Forest" }),
     ).toHaveAttribute("href", "/items/books/books-home-1");
   });
+  it("shows popular items as horizontal cards", async function () {
+    vi.mocked(apiRequest).mockResolvedValue(fixture);
+    renderCatalog();
+    await screen.findByRole("article", { name: "Cure for Wellness" });
+
+    const popular = screen.getByRole("list", { name: "Popular Right Now" });
+    expect(popular).toHaveClass("home-card-grid-featured");
+    expect(popular.querySelectorAll(".home-item-card-horizontal")).toHaveLength(4);
+  });
+
   it("keeps available categories visible when a provider returns no items", async function () {
     const partial = structuredClone(fixture);
     partial.data.sections[0].items = [];
@@ -97,7 +125,7 @@ describe("home catalog", function () {
     expect(screen.getByRole("status")).toHaveTextContent(
       "Some categories are temporarily unavailable",
     );
-    expect(screen.getAllByRole("article")).toHaveLength(6);
+    expect(screen.getAllByRole("article")).toHaveLength(3);
   });
   it("shows a useful empty state", async function () {
     vi.mocked(apiRequest).mockResolvedValue({ data: { sections: [] } });
@@ -121,9 +149,10 @@ describe("home catalog", function () {
       },
     });
     renderCatalog();
-    expect(
-      await screen.findByText(/More discoveries will appear/),
-    ).toBeVisible();
+    const popular = await screen.findByRole("list", {
+      name: "Popular Right Now",
+    });
+    expect(within(popular).getAllByRole("article")).toHaveLength(1);
     expect(screen.getAllByRole("article")).toHaveLength(1);
   });
   it("shows a request failure and retries successfully", async function () {
@@ -153,6 +182,9 @@ describe("home catalog for signed in users", function () {
     vi.mocked(apiRequest).mockImplementation(async function (path) {
       if (path === "/home") {
         return fixture;
+      }
+      if (path === "/recommendations/") {
+        return recommendationsResponse([[lostInStone, "More by Jane Doe"]]);
       }
       return [savedBook];
     });
@@ -184,10 +216,228 @@ describe("home catalog for signed in users", function () {
         <HomeCatalog />
       </AuthPromptProvider>,
     );
-    expect(await screen.findAllByRole("article")).toHaveLength(8);
+    expect(await screen.findAllByRole("article")).toHaveLength(4);
     expect(
       screen.getByRole("button", { name: "Save The Silent Forest" }),
     ).toHaveAttribute("aria-pressed", "false");
+    // recommendations fail on their own and popular items stay
+    expect(
+      await screen.findByText("We could not load your recommendations."),
+    ).toBeVisible();
+  });
+});
+
+describe("recommended for you", function () {
+  function renderSignedIn() {
+    return render(
+      <AuthPromptProvider signedIn={true}>
+        <HomeCatalog />
+      </AuthPromptProvider>,
+    );
+  }
+
+  function mockApi(recommendations: () => unknown) {
+    vi.mocked(apiRequest).mockImplementation(async function (path, method) {
+      if (path === "/home") {
+        return fixture;
+      }
+      if (path === "/recommendations/") {
+        return recommendations();
+      }
+      if (path === "/saved-items/" && method === "POST") {
+        return savedBook;
+      }
+      if (typeof path === "string" && path.startsWith("/items/")) {
+        return { data: { ...lostInStone, id: 43 }, request_id: "detail" };
+      }
+      return [];
+    });
+  }
+
+  it("asks a new account to save a few favorites", async function () {
+    mockApi(function () {
+      return { data: { items: [], has_activity: false }, request_id: "r" };
+    });
+    renderSignedIn();
+    expect(
+      await screen.findByText("Save a few favorites to get recommendations"),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Browse Discover" }),
+    ).toHaveAttribute("href", "/discover");
+    expect(screen.queryByRole("link", { name: /Refine/ })).toBeNull();
+  });
+
+  it("says so when the activity has no close matches", async function () {
+    mockApi(function () {
+      return { data: { items: [], has_activity: true }, request_id: "r" };
+    });
+    renderSignedIn();
+    expect(await screen.findByText("No close matches yet")).toBeVisible();
+    expect(
+      screen.queryByText("Save a few favorites to get recommendations"),
+    ).toBeNull();
+  });
+
+  it("shows each suggestion with its reason and detail link", async function () {
+    mockApi(function () {
+      return recommendationsResponse([
+        [lostInStone, "More by Jane Doe"],
+        [midnightExpress, "Thriller, like Cure for Wellness"],
+      ]);
+    });
+    renderSignedIn();
+    const list = await screen.findByRole("list", { name: "Recommended for You" });
+    const cards = within(list).getAllByRole("article");
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]).getByText("More by Jane Doe")).toHaveClass(
+      "home-item-reason",
+    );
+    expect(
+      within(cards[1]).getByText("Thriller, like Cure for Wellness"),
+    ).toBeVisible();
+    // the title, the artwork, and explore all open the same detail page
+    const detail =
+      "/items/books/" + lostInStone.external_id + "?from=recommendations";
+    for (const name of [
+      "Lost In Stone",
+      "View details for Lost In Stone",
+      "Explore Lost In Stone",
+    ]) {
+      expect(within(cards[0]).getByRole("link", { name: name })).toHaveAttribute(
+        "href",
+        detail,
+      );
+    }
+    // the bookmark stays a separate action outside every link
+    const bookmark = within(cards[0]).getByRole("button", {
+      name: "Save Lost In Stone",
+    });
+    expect(bookmark.closest("a")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Refine/ })).toBeNull();
+  });
+
+  it("reloads after a save so the saved suggestion disappears", async function () {
+    let calls = 0;
+    mockApi(function () {
+      calls += 1;
+      if (calls === 1) {
+        return recommendationsResponse([[lostInStone, "More by Jane Doe"]]);
+      }
+      return recommendationsResponse([
+        [midnightExpress, "Thriller, like Cure for Wellness"],
+      ]);
+    });
+    renderSignedIn();
+    const list = await screen.findByRole("list", { name: "Recommended for You" });
+    await userEvent.click(
+      within(list).getByRole("button", { name: "Save Lost In Stone" }),
+    );
+    expect(
+      await screen.findByText("Thriller, like Cure for Wellness"),
+    ).toBeVisible();
+    expect(screen.queryByText("More by Jane Doe")).toBeNull();
+    expect(calls).toBe(2);
+  });
+
+  it("shows a separate error and retries", async function () {
+    let fail = true;
+    mockApi(function () {
+      if (fail) {
+        fail = false;
+        throw new Error("offline");
+      }
+      return recommendationsResponse([[lostInStone, "More by Jane Doe"]]);
+    });
+    renderSignedIn();
+    expect(
+      await screen.findByText("We could not load your recommendations."),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("article", { name: "Cure for Wellness" }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("More by Jane Doe")).toBeVisible();
+  });
+
+  it("treats a malformed response as an error", async function () {
+    mockApi(function () {
+      return { data: { items: [{ item: lostInStone }], has_activity: true } };
+    });
+    renderSignedIn();
+    expect(
+      await screen.findByText("We could not load your recommendations."),
+    ).toBeVisible();
+  });
+
+  it("puts focus back on the card that was opened", async function () {
+    window.history.replaceState(
+      null,
+      "",
+      "/?recommended=" +
+        encodeURIComponent("books:" + lostInStone.external_id) +
+        "#recommendations",
+    );
+    mockApi(function () {
+      return recommendationsResponse([
+        [midnightExpress, "Thriller, like Cure for Wellness"],
+        [lostInStone, "More by Jane Doe"],
+      ]);
+    });
+    renderSignedIn();
+    const title = await screen.findByRole("link", { name: "Lost In Stone" });
+    await vi.waitFor(function () {
+      expect(title).toHaveFocus();
+    });
+    // the address is tidied so a refresh does not jump again
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#recommendations");
+  });
+
+  it("focuses the section heading when the opened item is no longer recommended", async function () {
+    window.history.replaceState(
+      null,
+      "",
+      "/?recommended=" +
+        encodeURIComponent("books:" + lostInStone.external_id) +
+        "#recommendations",
+    );
+    mockApi(function () {
+      return recommendationsResponse([
+        [midnightExpress, "Thriller, like Cure for Wellness"],
+      ]);
+    });
+    renderSignedIn();
+    const heading = await screen.findByRole("heading", {
+      name: "Recommended for You",
+    });
+    await screen.findByText("Thriller, like Cure for Wellness");
+    await vi.waitFor(function () {
+      expect(heading).toHaveFocus();
+    });
+  });
+
+  it("leaves focus alone on a normal visit", async function () {
+    mockApi(function () {
+      return recommendationsResponse([[lostInStone, "More by Jane Doe"]]);
+    });
+    renderSignedIn();
+    await screen.findByText("More by Jane Doe");
+    expect(document.body).toHaveFocus();
+  });
+
+  it("reloads when the tab becomes visible again", async function () {
+    let calls = 0;
+    mockApi(function () {
+      calls += 1;
+      return recommendationsResponse([[lostInStone, "More by Jane Doe"]]);
+    });
+    renderSignedIn();
+    await screen.findByText("More by Jane Doe");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(function () {
+      expect(calls).toBe(2);
+    });
   });
 });
 
@@ -203,7 +453,8 @@ describe("home page", function () {
     expect(main).toHaveAttribute("id", "main");
     expect(screen.getByRole("heading", { level: 1 })).toBeVisible();
     expect(screen.getByRole("search")).toBeVisible();
-    expect(await screen.findAllByRole("article")).toHaveLength(8);
+    expect(await screen.findAllByRole("article")).toHaveLength(4);
+    expect(screen.getByText("Log in to get recommendations")).toBeVisible();
   });
 });
 
@@ -240,6 +491,45 @@ describe("home controls", function () {
     );
     expect(screen.getByText("Image unavailable")).toBeVisible();
   });
+  it("puts the bookmark beside the category in a horizontal card", function () {
+    const { container } = render(
+      <AuthPromptProvider signedIn={false}>
+        <HomeItemCard item={book} layout="horizontal" />
+      </AuthPromptProvider>,
+    );
+    const bookmark = screen.getByRole("button", { name: "Save The Silent Forest" });
+
+    expect(bookmark.closest(".home-item-top")).not.toBeNull();
+    expect(container.querySelector(".home-item-picture")).not.toContainElement(bookmark);
+    expect(screen.getByRole("link", { name: "Explore The Silent Forest" })).toHaveAttribute(
+      "href",
+      "/items/books/books-home-1",
+    );
+    expect(container.querySelector(".home-item-metadata")).toBeInTheDocument();
+  });
+
+  it("frames horizontal artwork by its loaded shape", function () {
+    const { container } = render(
+      <AuthPromptProvider signedIn={false}>
+        <HomeItemCard item={book} layout="horizontal" />
+      </AuthPromptProvider>,
+    );
+    const picture = container.querySelector(".home-item-picture") as HTMLElement;
+    const image = screen.getByRole("img", { name: "The Silent Forest artwork" });
+
+    expect(picture).toHaveAttribute("data-shape", "loading");
+    Object.defineProperty(image, "naturalWidth", { value: 500, configurable: true });
+    Object.defineProperty(image, "naturalHeight", { value: 333, configurable: true });
+    fireEvent.load(image);
+    expect(picture).toHaveAttribute("data-shape", "landscape");
+
+    fireEvent.error(image);
+    expect(
+      screen.getByRole("img", { name: "No image available for The Silent Forest" }),
+    ).toBeVisible();
+    expect(picture).toHaveAttribute("data-shape", "none");
+  });
+
   it("opens login for guest bookmarks and preserves the home return path", async function () {
     render(
       <AuthPromptProvider signedIn={false}>

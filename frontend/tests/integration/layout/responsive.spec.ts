@@ -52,7 +52,7 @@ test("auth pages follow the guest desktop and mobile layouts", async ({
       ).toBeVisible();
       await expect(
         page.getByRole("heading", { name: "Platform", exact: true }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       await expect(
         page.getByRole("heading", { name: "Legal", exact: true }),
       ).toBeVisible();

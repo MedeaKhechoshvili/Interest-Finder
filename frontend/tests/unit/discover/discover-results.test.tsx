@@ -77,6 +77,26 @@ describe("discover results", function () {
     expect(screen.getAllByRole("article")).toHaveLength(20);
   });
 
+  it("lays out the cards for the selected category", async function () {
+    request.mockResolvedValue(makeResponse([makeItem()]));
+    const { container, rerender } = render(
+      <DiscoverResults params={params()} />,
+    );
+    await screen.findByText("Fight Club");
+    expect(container.querySelector(".discover-grid")).toHaveAttribute(
+      "data-layout",
+      "all",
+    );
+
+    rerender(<DiscoverResults params={params({ category: "music" })} />);
+    await waitFor(function () {
+      expect(container.querySelector(".discover-grid")).toHaveAttribute(
+        "data-layout",
+        "music",
+      );
+    });
+  });
+
   it("explains an empty search and offers to remove filters", async function () {
     request.mockResolvedValue(makeResponse([]));
     render(

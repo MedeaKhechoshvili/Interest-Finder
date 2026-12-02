@@ -6,7 +6,8 @@ The Saved Items unit/component tests are in:
 
 - `saved-items.test.ts`: API helper behavior, response validation, local catalog ID resolution, and correct use of catalog IDs versus saved-record IDs.
 - `save-button.test.tsx`: saving with a local ID, resolving a missing local ID, duplicate handling, error feedback, parent-provided saved state, and preventing duplicate submissions.
-- `my-lists-client.test.tsx`: loading, Planned and Completed lists, empty states, status changes, deletion and confirmation, retry behavior, error handling, and missing catalog details.
+- `item-list-status.test.tsx`: the Detail control for saving, marking an item completed, the completed state, and load or update failures.
+- `my-lists-client.test.tsx`: loading, Planned and Completed lists, empty states, category filters across both tabs, status changes, deletion and confirmation, retry behavior, error handling, and missing catalog details.
 
 Run only these tests from the `frontend/` directory:
 

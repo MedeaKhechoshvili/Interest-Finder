@@ -177,6 +177,25 @@ describe("footer", function () {
       "href",
       "/terms",
     );
+    expect(within(legal).queryByText("Guidelines")).toBeNull();
+  });
+
+  it("only shows footer entries that link somewhere", function () {
+    render(<Footer />);
+    for (const name of ["Platform", "Our Philosophy", "Curators", "Guides", "FAQ"]) {
+      expect(screen.queryByText(name)).toBeNull();
+    }
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Explore",
+      "Legal",
+    ]);
+    for (const nav of [
+      screen.getByRole("navigation", { name: "Explore" }),
+      screen.getByRole("navigation", { name: "Legal" }),
+    ]) {
+      const entries = Array.from(nav.children).filter((child) => child.tagName !== "H2");
+      expect(entries.every((child) => child.tagName === "A")).toBe(true);
+    }
   });
 
   it("shows the current year in the copyright", function () {

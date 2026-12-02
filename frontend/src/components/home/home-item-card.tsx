@@ -16,16 +16,27 @@ import {
 } from "@/lib/home";
 import type { HomeItem } from "@/lib/home";
 import { createSavedItem, resolveCatalogItemId } from "@/lib/saved-items";
+import { imageSizeStyle, readImageSize } from "@/lib/image-shape";
+import type { ImageSize } from "@/lib/image-shape";
 
 interface HomeItemCardProps {
   item: HomeItem;
   // true when the signed in user already has this item in My Lists
   saved?: boolean;
+  // why a recommended item was suggested
+  reason?: string;
+  // lets home refresh recommendations after a save
+  onSaved?: () => void;
+  // horizontal cards put the artwork beside the text
+  layout?: "stacked" | "horizontal";
+  // a detail link that remembers where the card was shown
+  href?: string;
 }
 
 interface HomeBookmarkProps {
   item: HomeItem;
   saved: boolean;
+  onSaved?: () => void;
 }
 
 function HomeBookmark(props: HomeBookmarkProps) {
@@ -78,6 +89,9 @@ function HomeBookmark(props: HomeBookmarkProps) {
 
       setSavedHere(true);
       setMessage(result);
+      if (props.onSaved) {
+        props.onSaved();
+      }
     } catch (error) {
       if (error instanceof Error && error.message) {
         setMessage(error.message);
@@ -137,7 +151,21 @@ export default function HomeItemCard(props: HomeItemCardProps) {
   const item = props.item;
   const imageUrl = getHomeImageUrl(item.image_url);
   const [failedImage, setFailedImage] = useState("");
-  const path = getItemPath(item);
+  const [imageSize, setImageSize] = useState<{
+    src: string;
+    size: ImageSize;
+  } | null>(null);
+  const horizontal = props.layout === "horizontal";
+  let loadedSize = null;
+  let shape = "none";
+  if (imageUrl && failedImage !== imageUrl) {
+    shape = "loading";
+    if (imageSize && imageSize.src === imageUrl) {
+      loadedSize = imageSize.size;
+      shape = loadedSize.shape;
+    }
+  }
+  const path = props.href ?? getItemPath(item);
   const rating = getHomeRating(item);
   let artwork = (
     <div
@@ -157,6 +185,12 @@ export default function HomeItemCard(props: HomeItemCardProps) {
         width={600}
         height={440}
         loading="lazy"
+        onLoad={function (event) {
+          const size = readImageSize(event.currentTarget);
+          if (size) {
+            setImageSize({ src: imageUrl, size: size });
+          }
+        }}
         onError={function () {
           setFailedImage(imageUrl);
         }}
@@ -206,13 +240,69 @@ export default function HomeItemCard(props: HomeItemCardProps) {
     );
   }
 
+  const bookmark = (
+    <HomeBookmark
+      item={item}
+      saved={props.saved === true}
+      onSaved={props.onSaved}
+    />
+  );
+  let reason = null;
+  if (props.reason) {
+    reason = <p className="home-item-reason">{props.reason}</p>;
+  }
+  const bottom = (
+    <div className="home-item-bottom">
+      {ratingContent}
+      <Link
+        className="home-item-explore"
+        href={path}
+        aria-label={"Explore " + item.title}
+      >
+        Explore <ArrowRight aria-hidden="true" />
+      </Link>
+    </div>
+  );
+
+  if (horizontal) {
+    return (
+      <Card
+        className="home-item-card home-item-card-horizontal"
+        role="article"
+        aria-label={item.title}
+      >
+        <div
+          className="home-item-picture"
+          data-shape={shape}
+          style={imageSizeStyle(loadedSize)}
+        >
+          <Link href={path} aria-label={"View details for " + item.title}>
+            {artwork}
+          </Link>
+        </div>
+        <div className="home-item-body">
+          {/* the bookmark gets its own corner, clear of the artwork and title */}
+          <div className="home-item-top">
+            <span className="home-category-label">
+              {getCategoryLabel(item.category)}
+            </span>
+            {bookmark}
+          </div>
+          <h3>{item.title}</h3>
+          <p className="home-item-metadata">{getHomeMetadata(item)}</p>
+          {bottom}
+        </div>
+      </Card>
+    );
+  }
+
   return (
     <Card className="home-item-card" role="article" aria-label={item.title}>
       <div className="home-item-picture">
         <Link href={path} aria-label={"View details for " + item.title}>
           {artwork}
         </Link>
-        <HomeBookmark item={item} saved={props.saved === true} />
+        {bookmark}
       </div>
       <div className="home-item-body">
         <div className="home-item-kicker">
@@ -221,17 +311,13 @@ export default function HomeItemCard(props: HomeItemCardProps) {
           </span>
           <span className="home-item-metadata">{getHomeMetadata(item)}</span>
         </div>
-        <h3>{item.title}</h3>
-        <div className="home-item-bottom">
-          {ratingContent}
-          <Link
-            className="home-item-explore"
-            href={path}
-            aria-label={"Explore " + item.title}
-          >
-            Explore <ArrowRight aria-hidden="true" />
+        <h3>
+          <Link className="home-item-title-link" href={path}>
+            {item.title}
           </Link>
-        </div>
+        </h3>
+        {reason}
+        {bottom}
       </div>
     </Card>
   );

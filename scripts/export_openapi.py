@@ -1,7 +1,7 @@
 """Export the running code's contract, without starting the server or database.
 
-Run: python scripts/export_openapi.py
-Check: python scripts/export_openapi.py --check
+Run: uv run --locked python scripts/export_openapi.py
+Check: uv run --locked python scripts/export_openapi.py --check
 """
 
 import argparse
@@ -23,7 +23,7 @@ def main():
     schema = create_app().openapi()
     if args.check:
         if not path.exists() or yaml.safe_load(path.read_text(encoding='utf-8')) != schema:
-            raise SystemExit('openapi.yaml differs from the code. Run python scripts/export_openapi.py')
+            raise SystemExit('openapi.yaml differs from the code. Run uv run --locked python scripts/export_openapi.py')
         print('openapi.yaml matches the application.')
     else:
         path.write_text(yaml.safe_dump(schema, sort_keys=False, allow_unicode=True), encoding='utf-8')

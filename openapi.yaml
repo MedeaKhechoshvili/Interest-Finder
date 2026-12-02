@@ -465,6 +465,45 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/recommendations/:
+    get:
+      tags:
+      - recommendations
+      summary: Get recommendations for the current user
+      description: 'Suggest up to four catalog items similar to what this user saved
+        or rated.
+
+
+        Items the user already saved, completed, or reviewed are never suggested.'
+      operationId: get_recommendations_api_v1_recommendations__get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecommendationsResponse'
+        '401':
+          description: Authentication is missing, invalid, or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error; internal details are not exposed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: An external provider failed, timed out, or returned unusable
+            data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - OAuth2PasswordBearer: []
   /api/v1/auth/register:
     post:
       tags:
@@ -1051,6 +1090,57 @@ components:
       - opentripmap
       title: Provider
       description: The external provider behind each category.
+    RecommendationOut:
+      properties:
+        item:
+          $ref: '#/components/schemas/CatalogItemOut'
+        reason:
+          type: string
+          title: Reason
+        score:
+          type: integer
+          title: Score
+      type: object
+      required:
+      - item
+      - reason
+      - score
+      title: RecommendationOut
+      description: One suggested item and the strongest reason it was chosen.
+    RecommendationsData:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RecommendationOut'
+          type: array
+          title: Items
+        has_activity:
+          type: boolean
+          title: Has Activity
+      type: object
+      required:
+      - items
+      - has_activity
+      title: RecommendationsData
+      description: 'Suggestions for the current user.
+
+
+        has_activity is false when the user has not saved or reviewed anything yet,
+
+        so the page can tell "nothing to go on" apart from "no matches".'
+    RecommendationsResponse:
+      properties:
+        data:
+          $ref: '#/components/schemas/RecommendationsData'
+        request_id:
+          type: string
+          title: Request Id
+      type: object
+      required:
+      - data
+      - request_id
+      title: RecommendationsResponse
+      description: Response body for GET /api/v1/recommendations/.
     ReviewCreate:
       properties:
         item_id:

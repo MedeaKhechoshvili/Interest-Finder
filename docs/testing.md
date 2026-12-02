@@ -9,8 +9,8 @@ Use the commands for your operating system and run them from the directory shown
 From the repository root, using the project's configured Python environment:
 
 ```powershell
-uv run pytest -q
-uv run python scripts/export_openapi.py --check
+uv run --locked pytest -q
+uv run --locked python scripts/export_openapi.py --check
 ```
 
 The backend test suite uses isolated test databases and mocked provider responses. Real provider credentials are not required for automated tests. The OpenAPI check verifies that `openapi.yaml` matches the application's current routes and schemas.
@@ -91,7 +91,7 @@ The integration runner starts its own test frontend and FastAPI server, uses a t
 For manual end-to-end testing, start the normal backend from the repository root:
 
 ```powershell
-uv run uvicorn app.main:app --reload --app-dir src
+uv run --locked uvicorn app.main:app --reload --app-dir src
 ```
 
 In a second terminal, start the frontend:
@@ -106,7 +106,7 @@ Open `http://localhost:3000`, sign in, and visit `/my-lists`.
 To create a local catalog fixture, run this from the repository root:
 
 ```powershell
-uv run python scripts/create_test_catalog_item.py
+uv run --locked python scripts/create_test_catalog_item.py
 ```
 
 The script creates or reuses a test book and prints its local numeric catalog ID. Creating the catalog item does not itself save it to a user's list.

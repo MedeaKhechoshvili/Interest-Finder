@@ -32,6 +32,7 @@ ERRORS = {
     ('/api/v1/reviews/{review_id}', 'get'): [404],
     ('/api/v1/reviews/{review_id}', 'patch'): [400, 401, 404],
     ('/api/v1/reviews/{review_id}', 'delete'): [401, 404],
+    ('/api/v1/recommendations/', 'get'): [401, 502],
     ('/api/v1/items', 'get'): [502],
     ('/api/v1/items/{category}/{external_id}', 'get'): [404, 502],
 }

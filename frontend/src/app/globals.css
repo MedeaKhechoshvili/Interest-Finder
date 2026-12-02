@@ -355,7 +355,7 @@ form {
 }
 
 .auth-main-login .form-field:last-of-type {
-  margin-bottom: 8px;
+  margin-bottom: 20px;
 }
 
 .auth-card .form-switch a,
@@ -380,12 +380,6 @@ form {
 
 .form-notice {
   background: #edf1e7;
-}
-
-.password-help {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.6;
 }
 
 .form-switch {
@@ -428,6 +422,25 @@ form {
   text-decoration: underline;
 }
 
+.content-page h2 {
+  margin-top: 40px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: bold;
+  line-height: 1.3;
+}
+
+.content-page ul {
+  margin: 16px 0 24px;
+  padding-left: 24px;
+  list-style: disc;
+  line-height: 1.8;
+}
+
+.content-page li + li {
+  margin-top: 8px;
+}
+
 .site-footer {
   padding: 80px 5% 48px;
   background: var(--green);
@@ -455,9 +468,9 @@ form {
 }
 
 .footer-columns {
-  width: 384px;
+  width: 272px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 40px;
 }
 
@@ -469,8 +482,7 @@ form {
   font-weight: bold;
 }
 
-.site-footer nav,
-.footer-column {
+.site-footer nav {
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -636,10 +648,6 @@ form {
     padding-bottom: 22px;
   }
 
-  .auth-main-login .password-help {
-    margin-bottom: 3px;
-  }
-
   .auth-main-login .form-switch {
     margin-top: 24px;
   }
@@ -649,7 +657,7 @@ form {
   }
 
   .auth-main-login .form-field + .form-field {
-    margin-bottom: 8px;
+    margin-bottom: 20px;
   }
 
   .auth-main-register .checkbox-row [data-slot="checkbox"] {
@@ -733,18 +741,38 @@ form {
   min-height: 44px;
 }
 
-.password-help {
-  display: flex;
-  justify-content: flex-end;
-  margin: 4px 0 10px;
+/* the show and hide button sits inside the right edge of a password field */
+.password-field {
+  position: relative;
 }
 
-.password-help .forgot-password {
-  height: auto;
-  padding: 0;
+.form-field .password-field [data-slot="input"] {
+  padding-right: 52px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
   color: #536e61;
-  font-size: 0.8125rem;
-  font-weight: 600;
+}
+
+.password-toggle:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -845,6 +873,8 @@ form {
 }
 
 .my-lists-tab.active { border-bottom-color: var(--green); color: var(--green); }
+.my-lists-categories { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; }
+.my-lists-category { min-height: 44px; padding: 10px 20px; border-radius: 32px; }
 .saved-items-panel { padding-top: 24px; }
 .my-lists-state, .my-lists-empty { padding: 48px 24px; text-align: center; }
 .my-lists-state { color: var(--muted-foreground); }
@@ -904,6 +934,9 @@ form {
 
 .saved-item-action.primary, .save-button { background: var(--green); color: var(--cream); }
 .saved-item-action.remove { background: transparent; color: var(--green); }
+a.saved-item-action { display: inline-flex; align-items: center; text-decoration: none; }
+.saved-item-title-link { color: inherit; text-decoration: none; }
+.saved-item-title-link:hover, .saved-item-title-link:focus-visible { text-decoration: underline; }
 .saved-item-action:disabled, .save-button:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .my-lists-alert {

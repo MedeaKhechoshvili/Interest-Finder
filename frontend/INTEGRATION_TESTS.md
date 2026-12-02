@@ -9,12 +9,12 @@ Install [uv](https://docs.astral.sh/uv/) first (see the
 [root README](../README.md#local-setup-with-uv)). Then, from the repository root:
 
 ```bash
-uv sync
+uv sync --locked
 cp -n .env.example .env
-uv run python -c "import secrets; print(secrets.token_urlsafe(32))"
+uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-`uv sync` creates `.venv` with the exact package versions from `uv.lock`. Put the
+`uv sync --locked` creates `.venv` with the exact package versions from `uv.lock`. Put the
 generated secret into `JWT_SECRET_KEY` in the root `.env`. Keep any existing
 configured environment file.
 
@@ -23,12 +23,12 @@ configured environment file.
 Terminal 1, from the repository root:
 
 ```bash
-uv run uvicorn app.main:app --reload --app-dir src
+uv run --locked uvicorn app.main:app --reload --app-dir src
 ```
 
 API documentation: http://localhost:8000/docs
 
-Terminal 2, from the repository root (Node.js 26.13.1 and npm 12.2.3; see
+Terminal 2, from the repository root (Node.js 26.14.0 and npm 12.2.3; see
 `frontend/.nvmrc` and `packageManager` in `package.json`):
 
 ```bash
@@ -68,14 +68,9 @@ You can run the tests without starting the normal app. You can also leave the
 normal app running on ports 3000 and 8000. Keep ports 3001 and 8001 free; tests
 refuse to reuse an existing server to avoid modifying another database.
 
-The runner finds the backend repository by looking for `src/app/main.py`. Keep
-the frontend inside that repository. It detects `venv` and `.venv` Python
-executables on Linux/macOS and Windows, including the `.venv` created by
-`uv sync`. To select a different environment:
-
-```bash
-TEST_PYTHON=/absolute/path/to/python npm run test:integration
-```
+Keep the frontend inside the Interest-Finder repository and make sure `uv` is
+on your PATH. Playwright starts the API with `uv run --locked`, which finds the
+root `pyproject.toml` and uses the environment pinned by `uv.lock`.
 
 For an already installed compatible Chromium browser, you can set
 `PLAYWRIGHT_EXECUTABLE_PATH` to its executable path. Otherwise Playwright uses
@@ -85,14 +80,14 @@ On Windows PowerShell, from the repository root, install the backend
 environment if it is not already set up:
 
 ```powershell
-uv sync
+uv sync --locked
 ```
 
 For normal backend development, follow the root README for first-time `.env`
 configuration. To start the configured normal backend, from the repository root:
 
 ```powershell
-uv run uvicorn app.main:app --reload --app-dir src
+uv run --locked uvicorn app.main:app --reload --app-dir src
 ```
 
 For Playwright checks, from the repository root:
@@ -108,8 +103,6 @@ Integration tests generate their own signing secret and database configuration;
 no real provider credentials or new development `.env` are needed for those tests.
 Use `Copy-Item .env.example .env.local` inside `frontend/` only for first-time
 normal frontend configuration; do not overwrite an existing configured file.
-To select a custom Python on Windows, set `$env:TEST_PYTHON` to its full path
-before running the integration command.
 
 ## What is checked
 
@@ -184,7 +177,7 @@ To browse the site yourself with the same eight test items, start the test API
 and point the frontend at it. From the repository root:
 
 ```powershell
-uv run python frontend/scripts/run-test-api.py
+uv run --locked python frontend/scripts/run-test-api.py
 ```
 
 In a second terminal, inside `frontend/`:

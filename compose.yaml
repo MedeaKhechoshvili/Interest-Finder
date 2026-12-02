@@ -1,0 +1,90 @@
+x-catalog: &catalog
+  image: interestfinder-catalog:local
+  build: ./catalog_api
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+    interval: 3s
+    timeout: 3s
+    retries: 12
+
+services:
+  db:
+    image: postgres:19-bookworm
+    environment:
+      POSTGRES_DB: interestfinder
+      POSTGRES_USER: interestfinder
+      POSTGRES_PASSWORD: interestfinder
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "interestfinder", "-d", "interestfinder"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  catalog-movies:
+    <<: *catalog
+    command: ["movies", "--host", "0.0.0.0", "--port", "8000"]
+
+  catalog-books:
+    <<: *catalog
+    command: ["books", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      CATALOG_PUBLIC_URL: /catalog-images/books
+
+  catalog-music:
+    <<: *catalog
+    command: ["music", "--host", "0.0.0.0", "--port", "8000"]
+
+  catalog-attractions:
+    <<: *catalog
+    command: ["attractions", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      CATALOG_PUBLIC_URL: /catalog-images/attractions
+
+  backend:
+    build: .
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://interestfinder:interestfinder@db:5432/interestfinder
+      CATALOG_SOURCE: demo
+      CATALOG_DEMO_ORIGIN: "http://catalog-{category}:8000"
+      CATALOG_DEMO_ARTWORK_BASE: "/catalog-images/{category}"
+    volumes:
+      - backend_data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      catalog-movies:
+        condition: service_healthy
+      catalog-books:
+        condition: service_healthy
+      catalog-music:
+        condition: service_healthy
+      catalog-attractions:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  frontend:
+    build: ./frontend
+    environment:
+      BACKEND_API_URL: http://backend:8000/api/v1
+      APP_ORIGIN: http://localhost
+    ports:
+      - "127.0.0.1:80:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(response => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres_data:
+  backend_data:
