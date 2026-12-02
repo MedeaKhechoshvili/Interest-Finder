@@ -3,6 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { categories, itemHref, type Category } from "@/lib/catalog";
 import {
   deleteSavedItem,
   getSavedItems,
@@ -12,10 +15,12 @@ import {
 } from "@/lib/saved-items";
 
 type ListTab = SavedItemStatus;
+type CategoryFilter = Category | "all";
 
 export default function MyListsClient() {
   const [items, setItems] = useState<SavedItem[]>([]);
   const [activeTab, setActiveTab] = useState<ListTab>("planned");
+  const [activeCategory, setActiveCategory] = useState<CategoryFilter>("all");
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -67,8 +72,21 @@ export default function MyListsClient() {
     [items]
   );
 
-  const visibleItems =
-    activeTab === "planned" ? plannedItems : completedItems;
+  // The category filter stays the same when switching tabs.
+  const tabItems = activeTab === "planned" ? plannedItems : completedItems;
+
+  const visibleItems = useMemo(
+    () =>
+      activeCategory === "all"
+        ? tabItems
+        : tabItems.filter(
+            (item) => item.catalog_item?.category === activeCategory
+          ),
+    [tabItems, activeCategory]
+  );
+
+  const activeCategoryLabel =
+    categories.find((option) => option.value === activeCategory)?.label ?? "";
 
   // Retry loading the lists after an error.
   async function handleRetry() {
@@ -218,6 +236,28 @@ export default function MyListsClient() {
         </button>
       </div>
 
+      <div
+        className="my-lists-categories"
+        role="group"
+        aria-label="Filter by category"
+      >
+        {[{ value: "all" as const, label: "All" }, ...categories].map(
+          (option) => (
+            <Button
+              key={option.value}
+              type="button"
+              variant={activeCategory === option.value ? "default" : "outline"}
+              aria-pressed={activeCategory === option.value}
+              aria-controls="my-lists-panel"
+              className="my-lists-category"
+              onClick={() => setActiveCategory(option.value)}
+            >
+              {option.label}
+            </Button>
+          )
+        )}
+      </div>
+
       {error && (
         <div className="my-lists-alert my-lists-error" role="alert">
           <p>{error}</p>
@@ -249,6 +289,19 @@ export default function MyListsClient() {
           <p className="my-lists-state" role="status">Loading your lists...</p>
         ) : !hasLoaded && error ? (
           <p>Your lists could not be loaded.</p>
+        ) : visibleItems.length === 0 && activeCategory !== "all" ? (
+          <div className="my-lists-empty">
+            <h2>
+              No {activeTab} {activeCategoryLabel.toLowerCase()} yet
+            </h2>
+
+            <p>
+              {activeTab === "planned"
+                ? `${activeCategoryLabel} you save will appear here.`
+                : `${activeCategoryLabel} you mark as completed will appear here.`}{" "}
+              Choose All to see every {activeTab} item.
+            </p>
+          </div>
         ) : visibleItems.length === 0 ? (
           <div className="my-lists-empty">
             <h2>
@@ -296,6 +349,7 @@ export default function MyListsClient() {
               }
 
               const isBusy = busyId === item.id;
+              const detailHref = itemHref(catalogItem);
 
               return (
                 <article
@@ -322,7 +376,11 @@ export default function MyListsClient() {
                   )}
 
                   <div className="saved-item-main">
-                    <h2>{catalogItem.title}</h2>
+                    <h2>
+                      <Link href={detailHref} className="saved-item-title-link">
+                        {catalogItem.title}
+                      </Link>
+                    </h2>
 
                     {catalogItem.category && (
                       <p className="saved-item-category">{catalogItem.category}</p>
@@ -354,21 +412,30 @@ export default function MyListsClient() {
                             : "Mark as Completed"}
                         </button>
                       ) : (
-                        <button
-                          type="button"
-                          className="saved-item-action primary"
-                          onClick={() =>
-                            void handleStatusChange(
-                              item.id,
-                              "planned"
-                            )
-                          }
-                          disabled={isBusy || busyId !== null}
-                        >
-                          {isBusy
-                            ? "Updating..."
-                            : "Move to Planned"}
-                        </button>
+                        <>
+                          <Link
+                            href={detailHref + "#reviews"}
+                            className="saved-item-action primary"
+                            aria-label={`Write a review for ${catalogItem.title}`}
+                          >
+                            Write a Review
+                          </Link>
+                          <button
+                            type="button"
+                            className="saved-item-action remove"
+                            onClick={() =>
+                              void handleStatusChange(
+                                item.id,
+                                "planned"
+                              )
+                            }
+                            disabled={isBusy || busyId !== null}
+                          >
+                            {isBusy
+                              ? "Updating..."
+                              : "Move to Planned"}
+                          </button>
+                        </>
                       )}
 
                       <button

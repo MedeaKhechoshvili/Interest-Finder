@@ -845,6 +845,8 @@ form {
 }
 
 .my-lists-tab.active { border-bottom-color: var(--green); color: var(--green); }
+.my-lists-categories { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 16px; }
+.my-lists-category { min-height: 44px; padding: 10px 20px; border-radius: 32px; }
 .saved-items-panel { padding-top: 24px; }
 .my-lists-state, .my-lists-empty { padding: 48px 24px; text-align: center; }
 .my-lists-state { color: var(--muted-foreground); }
@@ -904,6 +906,9 @@ form {
 
 .saved-item-action.primary, .save-button { background: var(--green); color: var(--cream); }
 .saved-item-action.remove { background: transparent; color: var(--green); }
+a.saved-item-action { display: inline-flex; align-items: center; text-decoration: none; }
+.saved-item-title-link { color: inherit; text-decoration: none; }
+.saved-item-title-link:hover, .saved-item-title-link:focus-visible { text-decoration: underline; }
 .saved-item-action:disabled, .save-button:disabled { cursor: not-allowed; opacity: 0.6; }
 
 .my-lists-alert {

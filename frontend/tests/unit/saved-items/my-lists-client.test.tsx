@@ -230,4 +230,211 @@ describe("MyListsClient", function () {
 
     expect(await screen.findByRole("img", { name: "No image available" })).toBeVisible();
   });
+
+  it("links each title to the item's detail page", async function () {
+    getItems.mockResolvedValue([makeSavedItem(1), makeSavedItem(2, "completed")]);
+
+    render(<MyListsClient />);
+
+    expect(await screen.findByRole("link", { name: "Test Book 1" })).toHaveAttribute(
+      "href",
+      "/items/books/book-1",
+    );
+
+    await userEvent.click(screen.getByRole("tab", { name: "Completed (1)" }));
+
+    expect(screen.getByRole("link", { name: "Test Book 2" })).toHaveAttribute(
+      "href",
+      "/items/books/book-2",
+    );
+  });
+
+  it("offers Write a Review on completed items, linking to the review section", async function () {
+    const completed = makeSavedItem(3, "completed");
+    completed.catalog_item.external_id = "book 3/a";
+    getItems.mockResolvedValue([makeSavedItem(1), completed]);
+
+    render(<MyListsClient />);
+
+    await screen.findByRole("heading", { name: "Test Book 1" });
+    expect(screen.queryByRole("link", { name: /Write a review/i })).toBeNull();
+
+    await userEvent.click(screen.getByRole("tab", { name: "Completed (1)" }));
+
+    const link = screen.getByRole("link", { name: "Write a review for Test Book 3" });
+    expect(link).toHaveTextContent("Write a Review");
+    expect(link).toHaveAttribute("href", "/items/books/book%203%2Fa#reviews");
+    expect(screen.getByRole("button", { name: "Move to Planned" })).toBeVisible();
+  });
+
+  describe("category filters", function () {
+    function inCategory(
+      id: number,
+      category: "movies" | "books" | "music" | "attractions",
+      status: "planned" | "completed" = "planned",
+    ): SavedItem {
+      const item = makeSavedItem(id, status);
+      item.catalog_item.category = category;
+      item.catalog_item.title = `Test ${category} ${id}`;
+      return item;
+    }
+
+    function categoryButton(name: string) {
+      return screen.getByRole("button", { name });
+    }
+
+    it("shows All selected by default with every category button", async function () {
+      getItems.mockResolvedValue([inCategory(1, "movies"), inCategory(2, "books")]);
+
+      render(<MyListsClient />);
+      await screen.findByRole("heading", { name: "Test movies 1" });
+
+      const group = screen.getByRole("group", { name: "Filter by category" });
+      expect(group).toHaveTextContent("AllMoviesBooksMusicAttractions");
+      expect(categoryButton("All")).toHaveAttribute("aria-pressed", "true");
+      expect(categoryButton("Movies")).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByRole("heading", { name: "Test books 2" })).toBeVisible();
+    });
+
+    it("filters the active tab by category and keeps the tab totals", async function () {
+      getItems.mockResolvedValue([
+        inCategory(1, "movies"),
+        inCategory(2, "books"),
+        inCategory(3, "movies", "completed"),
+      ]);
+
+      render(<MyListsClient />);
+      await screen.findByRole("heading", { name: "Test movies 1" });
+
+      await userEvent.click(categoryButton("Books"));
+
+      expect(categoryButton("Books")).toHaveAttribute("aria-pressed", "true");
+      expect(categoryButton("All")).toHaveAttribute("aria-pressed", "false");
+      expect(screen.getByRole("heading", { name: "Test books 2" })).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Test movies 1" })).toBeNull();
+      expect(screen.getByRole("tab", { name: "Planned (2)" })).toBeVisible();
+      expect(screen.getByRole("tab", { name: "Completed (1)" })).toBeVisible();
+
+      await userEvent.click(categoryButton("All"));
+
+      expect(screen.getByRole("heading", { name: "Test movies 1" })).toBeVisible();
+      expect(screen.getByRole("heading", { name: "Test books 2" })).toBeVisible();
+    });
+
+    it("keeps the selected category when switching tabs", async function () {
+      getItems.mockResolvedValue([
+        inCategory(1, "movies"),
+        inCategory(2, "books", "completed"),
+        inCategory(3, "movies", "completed"),
+      ]);
+
+      render(<MyListsClient />);
+      await screen.findByRole("heading", { name: "Test movies 1" });
+
+      await userEvent.click(categoryButton("Movies"));
+      await userEvent.click(screen.getByRole("tab", { name: "Completed (2)" }));
+
+      expect(categoryButton("Movies")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("heading", { name: "Test movies 3" })).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Test books 2" })).toBeNull();
+
+      await userEvent.click(screen.getByRole("tab", { name: "Planned (1)" }));
+
+      expect(categoryButton("Movies")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("heading", { name: "Test movies 1" })).toBeVisible();
+    });
+
+    it("shows a filtered empty state for each tab", async function () {
+      getItems.mockResolvedValue([inCategory(1, "books"), inCategory(2, "movies", "completed")]);
+
+      render(<MyListsClient />);
+      await screen.findByRole("heading", { name: "Test books 1" });
+
+      await userEvent.click(categoryButton("Movies"));
+
+      expect(screen.getByRole("heading", { name: "No planned movies yet" })).toBeVisible();
+      expect(screen.getByText(/Choose All to see every planned item/)).toBeVisible();
+
+      await userEvent.click(categoryButton("Books"));
+      await userEvent.click(screen.getByRole("tab", { name: "Completed (1)" }));
+
+      expect(screen.getByRole("heading", { name: "No completed books yet" })).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "No completed items yet" })).toBeNull();
+    });
+
+    it("keeps the general empty state when All is selected", async function () {
+      getItems.mockResolvedValue([]);
+
+      render(<MyListsClient />);
+
+      expect(await screen.findByRole("heading", { name: "No planned items yet" })).toBeVisible();
+      expect(screen.queryByText(/Choose All/)).toBeNull();
+    });
+
+    it("updates the filtered view right after Mark as Completed", async function () {
+      const movie = inCategory(1, "movies");
+      const completed = { ...movie, status: "completed" as const };
+      getItems.mockResolvedValue([movie, inCategory(2, "books")]);
+      updateItem.mockResolvedValue(completed);
+
+      render(<MyListsClient />);
+      await screen.findByRole("heading", { name: "Test movies 1" });
+
+      await userEvent.click(categoryButton("Movies"));
+      await userEvent.click(screen.getByRole("button", { name: "Mark as Completed" }));
+
+      expect(await screen.findByRole("heading", { name: "No planned movies yet" })).toBeVisible();
+      expect(updateItem).toHaveBeenCalledWith(1, "completed");
+      expect(screen.getByRole("tab", { name: "Planned (1)" })).toBeVisible();
+
+      await userEvent.click(screen.getByRole("tab", { name: "Completed (1)" }));
+
+      expect(screen.getByRole("link", { name: "Test movies 1" })).toHaveAttribute(
+        "href",
+        "/items/movies/book-1",
+      );
+      expect(
+        screen.getByRole("link", { name: "Write a review for Test movies 1" }),
+      ).toHaveAttribute("href", "/items/movies/book-1#reviews");
+    });
+
+    it("updates the filtered view after Move to Planned and Remove", async function () {
+      const music = inCategory(1, "music", "completed");
+      getItems.mockResolvedValue([music, inCategory(2, "music", "completed")]);
+      updateItem.mockResolvedValue({ ...music, status: "planned" });
+      deleteItem.mockResolvedValue(undefined);
+
+      render(<MyListsClient />);
+      await screen.findByRole("tab", { name: "Completed (2)" });
+      await userEvent.click(categoryButton("Music"));
+      await userEvent.click(screen.getByRole("tab", { name: "Completed (2)" }));
+
+      await userEvent.click(screen.getAllByRole("button", { name: "Move to Planned" })[0]);
+      expect(await screen.findByText("Item moved to Planned.")).toBeVisible();
+      expect(screen.queryByRole("heading", { name: "Test music 1" })).toBeNull();
+
+      await userEvent.click(screen.getByRole("button", { name: "Remove" }));
+      expect(await screen.findByRole("heading", { name: "No completed music yet" })).toBeVisible();
+      expect(deleteItem).toHaveBeenCalledWith(2);
+    });
+
+    it("can be used with the keyboard", async function () {
+      getItems.mockResolvedValue([inCategory(1, "movies"), inCategory(2, "attractions")]);
+
+      render(<MyListsClient />);
+      await screen.findByRole("heading", { name: "Test movies 1" });
+
+      categoryButton("Attractions").focus();
+      await userEvent.keyboard("{Enter}");
+
+      expect(categoryButton("Attractions")).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("heading", { name: "Test movies 1" })).toBeNull();
+
+      await userEvent.tab({ shift: true });
+      expect(categoryButton("Music")).toHaveFocus();
+      await userEvent.keyboard(" ");
+
+      expect(screen.getByRole("heading", { name: "No planned music yet" })).toBeVisible();
+    });
+  });
 });
