@@ -30,18 +30,10 @@ export default function Footer() {
             <Link href="/discover?category=music">Audio &amp; Sound</Link>
             <Link href="/discover?category=attractions">Local Escapes</Link>
           </nav>
-          <div className="footer-column">
-            <h2>Platform</h2>
-            <span>Our Philosophy</span>
-            <span>Curators</span>
-            <span>Guides</span>
-            <span>FAQ</span>
-          </div>
           <nav aria-label="Legal">
             <h2>Legal</h2>
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
-            <span>Guidelines</span>
           </nav>
         </div>
       </div>

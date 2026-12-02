@@ -1,5 +1,5 @@
 import React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import LoginPage from "@/app/login/page";
@@ -208,5 +208,16 @@ describe("status and information pages", function () {
     expect(
       screen.getByRole("heading", { name: "Terms of Service" }),
     ).toBeVisible();
+  });
+
+  it("includes the review guidelines in the terms", function () {
+    render(<TermsPage />);
+    const section = screen.getByRole("region", { name: "Review Guidelines" });
+    const rules = within(section).getAllByRole("listitem");
+
+    expect(rules).toHaveLength(3);
+    expect(rules[0]).toHaveTextContent(/items you have completed/);
+    expect(rules[1]).toHaveTextContent(/relevant to the item and respectful/);
+    expect(rules[2]).toHaveTextContent(/Do not post personal information/);
   });
 });

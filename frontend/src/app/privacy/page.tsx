@@ -11,7 +11,7 @@ export default function PrivacyPage() {
         cookie from this browser. This frontend does not add optional tracking
         cookies.
       </p>
-      <p>This project notice needs team review before a public launch.</p>
+      
     </main>
   );
 }

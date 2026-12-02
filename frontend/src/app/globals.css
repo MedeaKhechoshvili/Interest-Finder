@@ -422,6 +422,25 @@ form {
   text-decoration: underline;
 }
 
+.content-page h2 {
+  margin-top: 40px;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: bold;
+  line-height: 1.3;
+}
+
+.content-page ul {
+  margin: 16px 0 24px;
+  padding-left: 24px;
+  list-style: disc;
+  line-height: 1.8;
+}
+
+.content-page li + li {
+  margin-top: 8px;
+}
+
 .site-footer {
   padding: 80px 5% 48px;
   background: var(--green);
@@ -449,9 +468,9 @@ form {
 }
 
 .footer-columns {
-  width: 384px;
+  width: 272px;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 40px;
 }
 
@@ -463,8 +482,7 @@ form {
   font-weight: bold;
 }
 
-.site-footer nav,
-.footer-column {
+.site-footer nav {
   display: flex;
   flex-direction: column;
   gap: 8px;
