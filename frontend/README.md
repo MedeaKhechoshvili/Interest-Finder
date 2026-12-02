@@ -88,7 +88,7 @@ build output, caches, and private environment files out of commits.
 - Responsive login and registration forms using shadcn inputs and buttons.
 - Name, email, password confirmation, and terms acceptance.
 - Visible form errors, success/session messages, and loading buttons.
-- A "Forgot Password?" dialog explaining that password reset is not available yet.
+- Password fields with a show and hide button.
 - Real FastAPI registration and login.
 - A protected account page, session restoration on reload, and logout.
 - A responsive header with a mobile menu sheet and a shared footer.
@@ -218,7 +218,7 @@ npx shadcn add dialog
 - `Checkbox`: terms acceptance.
 - `Card`: login, registration, and account panels.
 - `Alert`: form errors and success/session messages.
-- `Dialog`: the guest login prompt and the "Forgot Password?" message.
+- `Dialog`: the guest login prompt.
 - `Sheet`: mobile navigation with focus management and Escape-to-close behavior.
 - `Accordion`: installed but not currently used by application code.
 

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
+import PasswordInput from "@/components/password-input";
 import {
   Card,
   CardHeader,
@@ -167,10 +168,9 @@ export default function RegisterForm(props: RegisterFormProps) {
 
             <div className="form-field">
               <Label htmlFor="password">Password</Label>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="new-password"
                 placeholder="Create a secure password"
                 minLength={8}
@@ -186,10 +186,9 @@ export default function RegisterForm(props: RegisterFormProps) {
 
             <div className="form-field">
               <Label htmlFor="confirm-password">Confirm Password</Label>
-              <Input
+              <PasswordInput
                 id="confirm-password"
                 name="confirm_password"
-                type="password"
                 autoComplete="new-password"
                 placeholder="Repeat your password"
                 maxLength={128}

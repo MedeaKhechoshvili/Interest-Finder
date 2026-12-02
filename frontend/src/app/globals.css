@@ -355,7 +355,7 @@ form {
 }
 
 .auth-main-login .form-field:last-of-type {
-  margin-bottom: 8px;
+  margin-bottom: 20px;
 }
 
 .auth-card .form-switch a,
@@ -380,12 +380,6 @@ form {
 
 .form-notice {
   background: #edf1e7;
-}
-
-.password-help {
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  line-height: 1.6;
 }
 
 .form-switch {
@@ -636,10 +630,6 @@ form {
     padding-bottom: 22px;
   }
 
-  .auth-main-login .password-help {
-    margin-bottom: 3px;
-  }
-
   .auth-main-login .form-switch {
     margin-top: 24px;
   }
@@ -649,7 +639,7 @@ form {
   }
 
   .auth-main-login .form-field + .form-field {
-    margin-bottom: 8px;
+    margin-bottom: 20px;
   }
 
   .auth-main-register .checkbox-row [data-slot="checkbox"] {
@@ -733,18 +723,38 @@ form {
   min-height: 44px;
 }
 
-.password-help {
-  display: flex;
-  justify-content: flex-end;
-  margin: 4px 0 10px;
+/* the show and hide button sits inside the right edge of a password field */
+.password-field {
+  position: relative;
 }
 
-.password-help .forgot-password {
-  height: auto;
-  padding: 0;
+.form-field .password-field [data-slot="input"] {
+  padding-right: 52px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  transform: translateY(-50%);
   color: #536e61;
-  font-size: 0.8125rem;
-  font-weight: 600;
+}
+
+.password-toggle:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 1px;
+}
+
+.password-toggle svg {
+  width: 18px;
+  height: 18px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -19,13 +19,7 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Dialog,
-  DialogTrigger,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import PasswordInput from "@/components/password-input";
 
 interface LoginFormProps {
   next: string;
@@ -146,10 +140,9 @@ export default function LoginForm(props: LoginFormProps) {
 
             <div className="form-field">
               <Label htmlFor="password">Password</Label>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="current-password"
                 maxLength={128}
                 placeholder="Enter your secure password"
@@ -160,28 +153,6 @@ export default function LoginForm(props: LoginFormProps) {
                   setPassword(event.target.value);
                 }}
               />
-            </div>
-
-            <div className="password-help">
-              <Dialog>
-                <DialogTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="forgot-password"
-                    disabled={disabled}
-                  >
-                    Forgot Password?
-                  </Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogTitle>Password assistance</DialogTitle>
-                  <DialogDescription>
-                    Password reset is not available yet. Please contact your
-                    administrator for help.
-                  </DialogDescription>
-                </DialogContent>
-              </Dialog>
             </div>
 
             {errorMessage}
