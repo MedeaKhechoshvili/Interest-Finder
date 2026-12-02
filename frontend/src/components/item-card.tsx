@@ -15,8 +15,10 @@ import "./item-card.css";
 
 interface ItemCardProps {
   item: CatalogItem;
-  // optional controls such as the shared save button
+  // optional controls shown under the description
   actions?: ReactNode;
+  // an optional control on the image, such as the save bookmark
+  imageAction?: ReactNode;
   // the first cards on a page can load their images right away
   eagerImage?: boolean;
 }
@@ -67,6 +69,7 @@ export default function ItemCard(props: ItemCardProps) {
     <article className="item-card">
       <div className="item-card-image">
         {image}
+        {props.imageAction}
         <span className="item-card-category">
           {categoryLabel(item.category)}
         </span>

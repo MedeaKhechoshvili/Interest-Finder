@@ -110,7 +110,10 @@ The other pages are built by their feature owners and are all on `main`:
 
 - **Discover** (Nathan): search, category filters, category-specific filters,
   pagination, and shared item cards. Search, category, filters, and page are kept
-  in the URL.
+  in the URL. Each card has a bookmark that works like Home's: guests see the
+  login prompt and return to Home after logging in, signed-in users save the
+  item to their Planned list, and items already in My Lists show a filled
+  bookmark.
 - **Detail** (Bishal): `/items/{category}/{external_id}` with the item's
   description, ratings, details, the Save button, and the review panel.
 - **My Lists** (Sivan): protected Planned and Completed lists with status
@@ -127,7 +130,6 @@ These are planned for the final project. Each one was checked in the code.
 | Gap | Owner |
 | --- | --- |
 | Detail's Save button starts as "Save to My Lists" even when the item is already saved | Bishal, Sivan |
-| Discover cards do not have a save button yet | Nathan |
 | My Lists titles do not link to Detail, so there is no direct way to write a review from My Lists | Sivan |
 | The review form appears before an item is completed (the backend correctly refuses the review) | Yousuf |
 | Detail's community rating and review count do not refresh after a review changes | Yousuf, Bishal |

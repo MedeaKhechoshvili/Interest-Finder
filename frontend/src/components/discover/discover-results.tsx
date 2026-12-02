@@ -4,11 +4,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import ItemCard from "@/components/item-card";
+import DiscoverSaveButton from "@/components/discover/discover-save-button";
 import Pagination from "@/components/discover/pagination";
+import { useAuthPrompt } from "@/components/auth-prompt";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api";
-import { categoryLabel, discoverUrl, itemsApiPath } from "@/lib/catalog";
+import {
+  categoryLabel,
+  discoverUrl,
+  itemKey,
+  itemsApiPath,
+} from "@/lib/catalog";
+import { getSavedItems } from "@/lib/saved-items";
 import type { DiscoverParams, ItemsResponse } from "@/lib/catalog";
 
 interface DiscoverResultsProps {
@@ -23,7 +31,43 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
   const [result, setResult] = useState<ItemsResponse | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
+  const { signedIn } = useAuthPrompt();
   const apiPath = itemsApiPath(params);
+
+  // signed in users see which results are already in their lists
+  useEffect(
+    function () {
+      if (!signedIn) {
+        return;
+      }
+
+      let current = true;
+
+      getSavedItems()
+        .then(function (savedItems) {
+          const keys = new Set<string>();
+
+          for (const savedItem of savedItems) {
+            if (savedItem.catalog_item) {
+              keys.add(itemKey(savedItem.catalog_item));
+            }
+          }
+
+          if (current) {
+            setSavedKeys(keys);
+          }
+        })
+        .catch(function () {
+          // saving still works without this list, so results keep loading
+        });
+
+      return function () {
+        current = false;
+      };
+    },
+    [signedIn],
+  );
 
   useEffect(
     function () {
@@ -152,9 +196,15 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
         {items.map(function (item, index) {
           return (
             <ItemCard
-              key={item.category + ":" + item.external_id}
+              key={itemKey(item)}
               item={item}
               eagerImage={index < 4}
+              imageAction={
+                <DiscoverSaveButton
+                  item={item}
+                  saved={savedKeys.has(itemKey(item))}
+                />
+              }
             />
           );
         })}

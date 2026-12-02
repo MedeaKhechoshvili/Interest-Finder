@@ -113,8 +113,8 @@ before running the integration command.
 
 ## What is checked
 
-Each of the sixteen scenarios runs in a desktop browser (Desktop Chrome) and a mobile
-browser (Pixel 7), for 32 tests in total:
+Each of the twenty scenarios runs in a desktop browser (Desktop Chrome) and a mobile
+browser (Pixel 7), for 40 tests in total:
 
 1. Registration and login through the actual frontend forms, session cookie
    protection, account reload, protected API calls, and logout
@@ -143,14 +143,23 @@ browser (Pixel 7), for 32 tests in total:
 15. My Lists shows a loading error and recovers when the API returns.
 16. Saved items can be completed, moved back to Planned, and removed, and stay
     removed after a reload.
+17. Discover searches the real `/items` endpoint through the Next.js proxy (the
+    proxy's results match FastAPI's), shows the matching card linked to Detail,
+    and fits the screen (`discover/discover.spec.ts`, Nathan).
+18. Discover keeps the category and search in the URL, shows the category's
+    filter, and the back button restores the earlier search.
+19. A Discover search with no matches shows the no-results message.
+20. A guest's Discover bookmark opens the login prompt. After a real login the
+    user goes to Home, saves the item from Discover, sees it in My Lists, and sees
+    the bookmark marked as saved on the next search.
 
-Latest local run on `main` with all features merged (Windows, Node.js 26.13.1):
-**32 of 32 passed**. The development database was unchanged. In an earlier run,
+Latest local run with all features merged and the Discover tests added (Linux,
+Node.js 22.23.4): **40 of 40 passed**. The development database was unchanged. In an earlier run,
 the mobile login scenarios were also repeated five times
 (`--project=mobile --repeat-each=5`) and passed 15 of 15.
 
-Discover, Detail, and reviews do not have their own browser tests yet; their
-folders in `tests/integration/` contain planning notes (Nathan, Bishal, Yousuf).
+Detail and reviews do not have their own browser tests yet; their folders in
+`tests/integration/` contain planning notes (Bishal, Yousuf).
 
 ### Catalog fixture
 
