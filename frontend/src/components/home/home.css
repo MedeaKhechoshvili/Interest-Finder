@@ -554,3 +554,221 @@
     height: 26px;
   }
 }
+
+/* popular right now: a 2x2 grid of horizontal cards */
+.home-card-grid.home-card-grid-featured {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.home-card-grid-featured .home-card-skeleton div {
+  height: 200px;
+}
+.home-item-card.home-item-card-horizontal {
+  --art-height: 240px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  align-items: start;
+  gap: 24px;
+  padding: 20px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 4px 12px rgb(27 58 45 / 4%);
+}
+.home-item-card-horizontal .home-item-picture {
+  height: auto;
+}
+.home-item-card-horizontal .home-item-picture > a {
+  display: block;
+  height: auto;
+  border-radius: 10px;
+}
+/* posters, covers and albums keep their whole shape */
+.home-item-card-horizontal .home-item-picture img {
+  width: min(100%, calc(var(--art-height) * var(--image-ratio, 0.75)));
+  height: auto;
+  margin: 0 auto;
+  border-radius: 10px;
+  object-fit: contain;
+}
+/* landscape photos use the full column with a modest crop */
+.home-item-card-horizontal .home-item-picture[data-shape="landscape"] img {
+  width: 100%;
+  aspect-ratio: var(--frame-ratio);
+  object-fit: cover;
+}
+.home-item-card-horizontal .home-image-fallback {
+  aspect-ratio: 4 / 5;
+  height: auto;
+  border-radius: 10px;
+}
+.home-item-card-horizontal .home-item-body {
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+}
+.home-item-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.home-item-card-horizontal .home-bookmark {
+  position: static;
+  flex-shrink: 0;
+}
+.home-item-card-horizontal .home-save-message {
+  position: static;
+  flex-basis: 100%;
+}
+.home-item-card-horizontal .home-item-body h3 {
+  margin-top: 10px;
+  font-size: 22px;
+}
+.home-item-card-horizontal .home-item-metadata {
+  display: block;
+  max-width: none;
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  white-space: normal;
+}
+.home-item-card-horizontal .home-item-bottom {
+  flex-wrap: wrap;
+  padding-top: 16px;
+}
+.home-item-card-horizontal .home-item-explore {
+  display: inline-flex;
+  min-height: 32px;
+  font-size: 14px;
+}
+.home-item-card-horizontal .home-item-explore svg {
+  width: 14px;
+  height: 14px;
+}
+.home-item-card-horizontal .home-item-picture > a:focus-visible,
+.home-item-card-horizontal .home-item-explore:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+
+/* one card per row once two would squeeze the text */
+@media (max-width: 900px) {
+  .home-card-grid.home-card-grid-featured {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    overflow: visible;
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 760px) {
+  .home-item-card.home-item-card-horizontal {
+    --art-height: 150px;
+    gap: 16px;
+    padding: 14px;
+  }
+  .home-item-card-horizontal .home-category-label {
+    padding: 0;
+    background: transparent;
+  }
+  .home-item-card-horizontal .home-item-body h3 {
+    margin-top: 6px;
+    font-size: 18px;
+  }
+  .home-item-card-horizontal .home-item-metadata {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .home-item-card-horizontal .home-item-bottom {
+    gap: 4px 12px;
+    padding-top: 10px;
+  }
+  .home-item-card-horizontal .home-item-explore {
+    font-size: 13px;
+  }
+}
+
+/* recommended for you: why each item was suggested */
+.home-item-reason {
+  margin-top: 6px;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.home-recommendations-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  line-height: 1.6;
+}
+.home-recommendations-title {
+  color: var(--foreground);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  font-weight: bold;
+  line-height: 1.3;
+}
+.home-load-error + .home-row,
+.home-empty + .home-row {
+  margin-top: 48px;
+}
+@media (max-width: 760px) {
+  .home-item-reason {
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .home-recommendations-title {
+    font-size: 18px;
+  }
+}
+
+/* recommended titles open the item, and the row swipes on small screens */
+.home-recommendations {
+  scroll-margin-top: 24px;
+}
+.home-recommendations h2:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 4px;
+}
+.home-item-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+.home-item-title-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-item-title-link:focus-visible,
+.home-recommendations .home-item-picture > a:focus-visible,
+.home-recommendations .home-item-explore:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+@media (max-width: 760px) {
+  /* part of the next card stays in view so the row reads as swipeable */
+  .home-card-grid.home-recommendations-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - 32px) / 2.25);
+    gap: 16px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    /* snapping keeps the room left for focus rings */
+    scroll-padding-inline: 4px;
+    margin: -4px -4px 0;
+    padding: 4px 4px 8px;
+  }
+}
+@media (max-width: 480px) {
+  .home-card-grid.home-recommendations-grid {
+    grid-auto-columns: calc((100% - 16px) / 1.6);
+  }
+}

@@ -35,6 +35,10 @@ async function handleRequest(request: Request, context: RouteContext) {
     ) {
       allowed = true;
     }
+
+    if (resource === "recommendations" && method === "GET") {
+      allowed = true;
+    }
   }
 
   if (parts.length === 2 && /^[1-9][0-9]*$/.test(parts[1])) {
@@ -78,11 +82,15 @@ async function handleRequest(request: Request, context: RouteContext) {
     path = path + "/" + encodeURIComponent(part);
   }
 
-  if (parts.length === 1 && ["saved-items", "reviews"].includes(resource)) {
+  if (
+    parts.length === 1 &&
+    ["saved-items", "reviews", "recommendations"].includes(resource)
+  ) {
     path = path + "/";
   }
 
-  if (resource === "saved-items") {
+  // recommendations are built from the signed in user's own activity
+  if (resource === "saved-items" || resource === "recommendations") {
     privateRequest = true;
   }
 

@@ -26,6 +26,18 @@ export interface HomeSection {
   items: HomeItem[];
 }
 
+// one personalized suggestion from GET /recommendations/
+export interface Recommendation {
+  item: HomeItem;
+  reason: string;
+}
+
+export interface Recommendations {
+  items: Recommendation[];
+  // false when the user has not saved or rated anything yet
+  hasActivity: boolean;
+}
+
 export interface HomeRating {
   value: number;
   maximum: number;
@@ -107,6 +119,30 @@ function isHomeItem(value: unknown): value is HomeItem {
   );
 }
 
+export function readRecommendations(value: unknown): Recommendations {
+  if (
+    !isObject(value) ||
+    !isObject(value.data) ||
+    !Array.isArray(value.data.items) ||
+    typeof value.data.has_activity !== "boolean"
+  ) {
+    throw new Error("The recommendations response was not in the expected format.");
+  }
+  const items: Recommendation[] = [];
+  for (const entry of value.data.items) {
+    if (
+      !isObject(entry) ||
+      !isHomeItem(entry.item) ||
+      typeof entry.reason !== "string" ||
+      !entry.reason.trim()
+    ) {
+      throw new Error("A recommendation was not in the expected format.");
+    }
+    items.push({ item: entry.item, reason: entry.reason.trim() });
+  }
+  return { items: items, hasActivity: value.data.has_activity };
+}
+
 export function readHomeSections(value: unknown): HomeSection[] {
   if (
     !isObject(value) ||
@@ -150,7 +186,6 @@ export function readHomeSections(value: unknown): HomeSection[] {
 
 export function getHomeRows(sections: HomeSection[]) {
   const popular: HomeItem[] = [];
-  const recommended: HomeItem[] = [];
   const unavailable: HomeCategory[] = [];
   for (const category of homeCategories) {
     const section = sections.find(function (entry) {
@@ -161,13 +196,9 @@ export function getHomeRows(sections: HomeSection[]) {
       continue;
     }
     popular.push(section.items[0]);
-    if (section.items.length > 1) {
-      recommended.push(section.items[1]);
-    }
   }
   return {
     popular: popular,
-    recommended: recommended,
     unavailable: unavailable,
   };
 }

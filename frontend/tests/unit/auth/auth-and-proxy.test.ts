@@ -326,6 +326,31 @@ describe("feature proxy", function () {
     );
   });
 
+  it("forwards recommendations only for signed in users", async function () {
+    const recommendations = new Request(
+      "http://localhost:3000/api/backend/recommendations",
+    );
+    expect(
+      (await proxyGet(recommendations, context(["recommendations"]))).status,
+    ).toBe(401);
+    expect(upstream).not.toHaveBeenCalled();
+
+    cookieGet.mockReturnValue({ value: "token" });
+    upstream.mockResolvedValue(Response.json({ data: { items: [] } }));
+    expect(
+      (await proxyGet(recommendations, context(["recommendations"]))).status,
+    ).toBe(200);
+    expect(upstream).toHaveBeenCalledWith(
+      "/recommendations/",
+      "GET",
+      undefined,
+      "token",
+    );
+    expect(
+      (await proxyPost(request({}), context(["recommendations"]))).status,
+    ).toBe(404);
+  });
+
   it("supports item details and individual public reviews", async function () {
     upstream.mockImplementation(async function () {
       return Response.json({ data: {} });

@@ -8,6 +8,7 @@ import {
   getHomeImageUrl,
   getHomeRating,
   getHomeMetadata,
+  readRecommendations,
 } from "@/lib/home";
 import type { HomeItem } from "@/lib/home";
 
@@ -86,6 +87,35 @@ describe("home response validation", function () {
   });
 });
 
+describe("recommendations response", function () {
+  it("reads suggestions, reasons, and whether the user has activity", function () {
+    const result = readRecommendations({
+      data: {
+        items: [{ item: book, reason: " More by Jane Doe ", score: 3 }],
+        has_activity: true,
+      },
+      request_id: "r1",
+    });
+    expect(result.hasActivity).toBe(true);
+    expect(result.items).toEqual([{ item: book, reason: "More by Jane Doe" }]);
+    expect(
+      readRecommendations({ data: { items: [], has_activity: false } }),
+    ).toEqual({ items: [], hasActivity: false });
+  });
+  it.each([
+    null,
+    { data: { items: [] } },
+    { data: { items: "wrong", has_activity: true } },
+    { data: { items: [{ item: book }], has_activity: true } },
+    { data: { items: [{ item: book, reason: "  " }], has_activity: true } },
+    { data: { items: [{ item: { title: "x" }, reason: "r" }], has_activity: true } },
+  ])("rejects an invalid response %j", function (value) {
+    expect(function () {
+      readRecommendations(value);
+    }).toThrow();
+  });
+});
+
 describe("home row selection", function () {
   it("picks different featured items for each row in design category order", function () {
     const rows = getHomeRows([...sections].reverse());
@@ -94,16 +124,6 @@ describe("home row selection", function () {
         return item.category;
       }),
     ).toEqual(["movies", "books", "music", "attractions"]);
-    expect(
-      rows.recommended.map(function (item) {
-        return item.title;
-      }),
-    ).toEqual([
-      "Midnight Express",
-      "Lost In Stone",
-      "Symphony No. 9",
-      "Lofoten Archways",
-    ]);
     expect(rows.unavailable).toEqual([]);
   });
   it("handles missing, empty, and single-item categories without inventing items", function () {
@@ -112,7 +132,6 @@ describe("home row selection", function () {
       { ...sections[1], items: [] },
     ]);
     expect(rows.popular).toEqual([movie]);
-    expect(rows.recommended).toEqual([]);
     expect(rows.unavailable).toEqual(["books", "music", "attractions"]);
     expect(getHomeRows([]).popular).toEqual([]);
   });
