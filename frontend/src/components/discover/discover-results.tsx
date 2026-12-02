@@ -1,13 +1,16 @@
+
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import ItemCard from "@/components/item-card";
+import SaveButton from "@/components/save-button";
 import Pagination from "@/components/discover/pagination";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { apiRequest } from "@/lib/api";
+import { getSavedItems } from "@/lib/saved-items";
 import { categoryLabel, discoverUrl, itemsApiPath } from "@/lib/catalog";
 import type { DiscoverParams, ItemsResponse } from "@/lib/catalog";
 
@@ -23,37 +26,57 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
   const [result, setResult] = useState<ItemsResponse | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
+
   const apiPath = itemsApiPath(params);
 
-  useEffect(
-    function () {
-      // an older search finishing late must not replace newer results
-      let current = true;
+  useEffect(() => {
+    let current = true;
 
-      apiRequest(apiPath)
-        .then(function (data: ItemsResponse) {
-          if (current) {
-            setResult(data);
-            setStatus("done");
-          }
-        })
-        .catch(function (requestError: Error) {
-          if (current) {
-            setError(requestError.message || "Something went wrong.");
-            setStatus("error");
-          }
-        });
+    apiRequest(apiPath)
+      .then((data: ItemsResponse) => {
+        if (current) {
+          setResult(data);
+          setStatus("done");
+        }
+      })
+      .catch((requestError: Error) => {
+        if (current) {
+          setError(requestError.message || "Something went wrong.");
+          setStatus("error");
+        }
+      });
 
-      return function () {
-        current = false;
-      };
-    },
-    [apiPath, attempt],
-  );
+    // Load the user's saved items separately. A saved-items lookup failure
+    // should not prevent Discover results from being displayed.
+    getSavedItems()
+      .then((savedItems) => {
+        if (!current) return;
+
+        setSavedKeys(
+          new Set(
+            savedItems.map(
+              (savedItem) =>
+                `${savedItem.catalog_item.category}:${savedItem.catalog_item.external_id}`
+            )
+          )
+        );
+      })
+      .catch(() => {
+        if (current) {
+          setSavedKeys(new Set());
+        }
+      });
+
+    return () => {
+      current = false;
+    };
+  }, [apiPath, attempt]);
 
   function retry() {
     setStatus("loading");
-    setAttempt(attempt + 1);
+    setError("");
+    setAttempt((current) => current + 1);
   }
 
   if (status === "loading") {
@@ -63,9 +86,9 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
           Loading results...
         </p>
         <div className="discover-grid" aria-hidden="true">
-          {[1, 2, 3, 4, 5, 6, 7, 8].map(function (number) {
-            return <div className="discover-skeleton" key={number} />;
-          })}
+          {[1, 2, 3, 4, 5, 6, 7, 8].map((number) => (
+            <div className="discover-skeleton" key={number} />
+          ))}
         </div>
       </section>
     );
@@ -144,21 +167,34 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
       <h2 id="discover-results-heading" className="sr-only">
         Results
       </h2>
+
       <p className="discover-summary" role="status">
         Showing {first}–{last} of {meta.total.toLocaleString("en-US")} results
         in {scope}
       </p>
+
       <div className="discover-grid">
-        {items.map(function (item, index) {
+        {items.map((item, index) => {
+          const savedKey = `${item.category}:${item.external_id}`;
+
           return (
             <ItemCard
-              key={item.category + ":" + item.external_id}
+              key={savedKey}
               item={item}
               eagerImage={index < 4}
+              actions={
+                <SaveButton
+                  itemId={item.id}
+                  category={item.category}
+                  externalId={item.external_id}
+                  isSaved={savedKeys.has(savedKey)}
+                />
+              }
             />
           );
         })}
       </div>
+
       <Pagination params={params} meta={meta} />
     </section>
   );

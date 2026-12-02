@@ -1,15 +1,24 @@
+
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import DiscoverResults from "@/components/discover/discover-results";
 import { apiRequest } from "@/lib/api";
+import { getSavedItems } from "@/lib/saved-items";
 import type { DiscoverParams } from "@/lib/catalog";
 import { makeItem, makeResponse } from "./fixtures";
 
 vi.mock("@/lib/api", function () {
   return { apiRequest: vi.fn() };
 });
+
+vi.mock("@/lib/saved-items", function () {
+  return {
+    getSavedItems: vi.fn().mockResolvedValue([]),
+  };
+});
+
 vi.mock("next/link", function () {
   return {
     default: function Link(props: React.ComponentProps<"a">) {
@@ -19,6 +28,7 @@ vi.mock("next/link", function () {
 });
 
 const request = vi.mocked(apiRequest);
+const getSavedItemsMock = vi.mocked(getSavedItems);
 
 function params(changes: Partial<DiscoverParams> = {}): DiscoverParams {
   return { q: "", category: null, page: 1, filters: {}, ...changes };
@@ -35,6 +45,14 @@ function manyItems(count: number) {
 }
 
 describe("discover results", function () {
+  beforeEach(function () {
+    getSavedItemsMock.mockResolvedValue([]);
+  });
+
+  afterEach(function () {
+    cleanup();
+  });
+
   it("requests the search through the shared api helper", async function () {
     request.mockResolvedValue(makeResponse([makeItem()]));
     render(
@@ -152,6 +170,14 @@ describe("discover results", function () {
 });
 
 describe("pagination", function () {
+  beforeEach(function () {
+    getSavedItemsMock.mockResolvedValue([]);
+  });
+
+  afterEach(function () {
+    cleanup();
+  });
+
   it("links to the next page and disables previous on page 1", async function () {
     request.mockResolvedValue(
       makeResponse(manyItems(20), { total: 45, has_next: true }),

@@ -79,19 +79,28 @@ test("guest prompt opens from a page and returns there after real login", async 
 test("guest navigation matches the design without private list controls", async ({
   page,
 }, testInfo) => {
-  await page.goto("/discover");
+  await page.goto("/");
   if (testInfo.project.name === "mobile") {
     await page.getByRole("button", { name: "Menu", exact: true }).click();
-    const menu = page.getByRole("navigation", { name: "Mobile navigation" });
+
+    const menu = page.getByRole("navigation", {
+      name: "Mobile navigation",
+    });
+
+    await expect(menu).toBeVisible();
+
     await expect(
       menu.getByRole("link", { name: "Home", exact: true }),
     ).toBeVisible();
+
     await expect(
       menu.getByRole("link", { name: "Discover", exact: true }),
     ).toBeVisible();
+
     await expect(
       menu.getByRole("link", { name: "Log In", exact: true }),
     ).toBeVisible();
+
     await expect(
       menu.getByRole("link", { name: "Sign Up", exact: true }),
     ).toBeVisible();
