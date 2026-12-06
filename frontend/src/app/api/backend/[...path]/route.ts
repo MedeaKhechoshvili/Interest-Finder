@@ -1,7 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { backendError, backendRequest, isSameOrigin } from "@/lib/backend";
-import { sessionCookie, setSessionCookie } from "@/lib/session";
+import {
+  renewSession,
+  sessionCookie,
+  setSessionCookie,
+  type RenewedSession,
+} from "@/lib/session";
 
 interface RouteContext {
   params: Promise<{ path: string[] }>;
@@ -127,6 +132,26 @@ async function handleRequest(request: Request, context: RouteContext) {
     }
   }
 
+  // an active user gets a new token before the current one runs out
+  let renewed: RenewedSession | null = null;
+
+  if (cookie) {
+    renewed = await renewSession(cookie.value);
+  }
+
+  if (renewed && privateRequest) {
+    token = renewed.token;
+  }
+
+  // the browser keeps the new token in the same protected cookie
+  function keepSession(result: NextResponse) {
+    if (renewed) {
+      setSessionCookie(result, renewed.token, renewed.seconds);
+    }
+
+    return result;
+  }
+
   try {
     const url = new URL(request.url);
     const response = await backendRequest(
@@ -146,19 +171,20 @@ async function handleRequest(request: Request, context: RouteContext) {
 
       if (response.status === 401) {
         setSessionCookie(result, "", 0);
+        return result;
       }
 
-      return result;
+      return keepSession(result);
     }
 
     if (response.status === 204) {
-      return new NextResponse(null, { status: 204 });
+      return keepSession(new NextResponse(null, { status: 204 }));
     }
 
     const data = await response.json();
     const result = NextResponse.json(data, { status: response.status });
     result.headers.set("Cache-Control", "no-store");
-    return result;
+    return keepSession(result);
   } catch {
     return NextResponse.json(
       { message: "Could not reach the backend. Please try again." },

@@ -60,13 +60,18 @@ describe("ReviewList", function () {
         renderList(
             [
                 makeReview({ id: 1, user_id: 7 }),
-                makeReview({ id: 2, user_id: 8, review_text: "Someone else" }),
+                makeReview({
+                    id: 2,
+                    user_id: 8,
+                    review_text: "Someone else",
+                    reviewer_name: "Sivan G.",
+                }),
             ],
             7,
         );
 
         expect(screen.getByText(/^You ·/)).toBeInTheDocument();
-        expect(screen.getByText(/^Reader ·/)).toBeInTheDocument();
+        expect(screen.getByText(/^Sivan G. ·/)).toBeInTheDocument();
         expect(screen.getAllByRole("button", { name: "Edit" })).toHaveLength(1);
         expect(screen.getAllByRole("button", { name: "Delete" })).toHaveLength(1);
     });
@@ -75,7 +80,8 @@ describe("ReviewList", function () {
         renderList([makeReview()], null);
 
         expect(screen.queryByRole("button")).not.toBeInTheDocument();
-        expect(screen.getByText(/^Reader ·/)).toBeInTheDocument();
+        // reviews without a name from the backend fall back to a general label
+        expect(screen.getByText(/^Reviewer ·/)).toBeInTheDocument();
     });
 
     it("renders review text as plain text, not HTML", function () {

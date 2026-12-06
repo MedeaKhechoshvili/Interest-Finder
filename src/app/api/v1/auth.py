@@ -13,11 +13,13 @@ from sqlalchemy.orm import Session
 
 from app.core.auth import (
     create_access_token,
+    decode_access_token,
     hash_password,
     verify_password,
 )
 from app.core.database import get_db
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import CurrentUser, oauth2_scheme
+from app.core.settings import get_settings
 from app.models.user import User
 from app.schemas.user import TokenResponse, UserPublic, UserRegister
 
@@ -106,6 +108,35 @@ def login_user(
 
     return {
         "access_token": token,
+        "token_type": "bearer",
+    }
+
+
+@router.post("/refresh", response_model=TokenResponse)
+def refresh_token(
+    current_user: CurrentUser,
+    token: Annotated[str, Depends(oauth2_scheme)],
+) -> dict:
+    """Give an active user a new token before the current one expires.
+
+    The current token must still be valid. The new token keeps the original
+    login time, and sessions older than the maximum length must log in again.
+    """
+
+    logged_in_at = decode_access_token(token).get("auth_time")
+    max_seconds = get_settings().session_max_hours * 3600
+    now = int(datetime.now(timezone.utc).timestamp())
+
+    # older tokens without a login time cannot be renewed
+    if type(logged_in_at) is not int or now - logged_in_at > max_seconds:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Your session has ended. Please log in again.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return {
+        "access_token": create_access_token(current_user.id, logged_in_at),
         "token_type": "bearer",
     }
 

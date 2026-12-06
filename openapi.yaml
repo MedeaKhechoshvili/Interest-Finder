@@ -582,6 +582,39 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /api/v1/auth/refresh:
+    post:
+      tags:
+      - Authentication
+      summary: Refresh Token
+      description: 'Give an active user a new token before the current one expires.
+
+
+        The current token must still be valid. The new token keeps the original
+
+        login time, and sessions older than the maximum length must log in again.'
+      operationId: refresh_token_api_v1_auth_refresh_post
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          description: Authentication is missing, invalid, or expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Unexpected server error; internal details are not exposed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - OAuth2PasswordBearer: []
   /api/v1/auth/me:
     get:
       tags:
@@ -1228,6 +1261,10 @@ components:
           type: string
           format: date-time
           title: Updated At
+        reviewer_name:
+          type: string
+          title: Reviewer Name
+          default: Reviewer
       type: object
       required:
       - id

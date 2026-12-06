@@ -1,5 +1,11 @@
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import { getCurrentUser, setSessionCookie } from "@/lib/session";
+import {
+  getCurrentUser,
+  renewSession,
+  sessionCookie,
+  setSessionCookie,
+} from "@/lib/session";
 
 export async function GET() {
   try {
@@ -14,6 +20,19 @@ export async function GET() {
 
     const response = NextResponse.json({ user: user });
     response.headers.set("Cache-Control", "no-store");
+
+    // checking the session also counts as activity, so renew it when needed
+    const cookieStore = await cookies();
+    const cookie = cookieStore.get(sessionCookie);
+
+    if (cookie) {
+      const renewed = await renewSession(cookie.value);
+
+      if (renewed) {
+        setSessionCookie(response, renewed.token, renewed.seconds);
+      }
+    }
+
     return response;
   } catch {
     return NextResponse.json(

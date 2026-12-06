@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "change-me-in-env"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    # an active user gets new tokens, but must log in again after this long
+    session_max_hours: int = 12
 
     model_config = SettingsConfigDict(
         env_file=".env",
