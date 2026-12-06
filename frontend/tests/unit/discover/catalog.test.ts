@@ -37,6 +37,17 @@ describe("reading discover url parameters", function () {
     });
   });
 
+  it.each([
+    ["movies", { director: "nolan", year: "2010", genre: "Drama" }],
+    ["music", { artist: "radiohead", year: "1997", genre: "Art Rock" }],
+    ["books", { author: "tolkien", year: "1954", subject: "Fantasy" }],
+    ["attractions", { city: "Tbilisi" }],
+  ] as const)("reads every %s filter", function (category, filters) {
+    expect(
+      readDiscoverParams({ category: category, ...filters }).filters,
+    ).toEqual(filters);
+  });
+
   it("ignores filters that belong to another category", function () {
     const params = readDiscoverParams({
       category: "movies",

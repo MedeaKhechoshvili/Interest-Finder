@@ -77,6 +77,9 @@ class FakeStore:
         self.items[key] = stored
         return stored
 
+    def add_community(self, items: list[CatalogItemOut]) -> list[CatalogItemOut]:
+        return items
+
 
 def make_service(
     errors: dict[Category, AppError] | None = None,

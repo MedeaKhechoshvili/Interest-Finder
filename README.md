@@ -47,7 +47,7 @@ Open <http://localhost> and create an account. Compose starts the frontend, the 
 
 The backend uses FastAPI, SQLAlchemy, PostgreSQL, Pydantic, and JWT authentication. It implements registration/login, public catalog discovery and details, personal planned/completed items, personalized recommendations, and public ratings/reviews. Routes are under `/api/v1`.
 
-PostgreSQL is the application database, and Docker Compose runs it for you. `DATABASE_URL` selects the database. Without Docker, a local SQLite file also works for quick development, and the automated tests use temporary SQLite databases so every run starts clean.
+PostgreSQL is the application database, and Docker Compose runs it for you. `DATABASE_URL` selects the database. Without Docker, the backend also connects to PostgreSQL (see below). Only the automated tests use temporary SQLite databases, so every test run starts clean and never touches your data.
 
 ### Local setup with uv
 
@@ -74,6 +74,8 @@ uv run --locked python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
 `uv sync --locked` creates `.venv` and installs the exact versions from `uv.lock`, including the test tools. On macOS/Linux, use `cp .env.example .env` instead of `Copy-Item`.
+
+Without Docker you need your own PostgreSQL server. Create a database and a user, then set `DATABASE_URL` in `.env`, for example `postgresql+psycopg://interestfinder:interestfinder@127.0.0.1:5432/interestfinder`. The backend creates its tables on startup.
 
 Copy the generated value into `JWT_SECRET_KEY` in your private `.env`. Only copy `.env.example` when first setting up: do not overwrite an existing configured `.env`. Never commit `.env`, tokens, passwords, or database files.
 

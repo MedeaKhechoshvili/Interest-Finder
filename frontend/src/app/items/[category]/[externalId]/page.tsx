@@ -1,8 +1,8 @@
 
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BookOpen, Film, MapPin, Music } from "lucide-react";
@@ -12,6 +12,7 @@ import ItemListStatus from "@/components/item-list-status";
 import ReviewPanel, {
   type ReviewEligibility,
 } from "@/components/reviews/review-panel";
+import type { Review } from "@/components/reviews/types";
 import type { CatalogCategory } from "@/lib/saved-items";
 import { useSavedItem } from "@/lib/use-saved-item";
 
@@ -102,6 +103,50 @@ function metadataLine(item: CatalogItem): string {
     .join(" · ");
 }
 
+// a coordinate is usable when it is a real number inside its range
+function coordinate(value: unknown, limit: number): number | null {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) {
+    return null;
+  }
+  const number = Number(value);
+  return Number.isFinite(number) && Math.abs(number) <= limit ? number : null;
+}
+
+// a google maps search for the landmark: name and city, then coordinates, then the name
+function googleMapsUrl(item: CatalogItem): string {
+  const details = item.details ?? {};
+  const city = formatDetail(details.city)?.trim();
+  const latitude = coordinate(details.latitude, 90);
+  const longitude = coordinate(details.longitude, 180);
+  let query = item.title;
+  if (city) {
+    query = `${item.title}, ${city}`;
+  } else if (latitude !== null && longitude !== null) {
+    query = `${latitude},${longitude}`;
+  }
+  return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query);
+}
+
+// the address with the city shown once, or null when it is only the city
+function streetAddress(address: string, city: string | undefined): string | null {
+  const text = address.trim();
+  if (!city) {
+    return text || null;
+  }
+  const lowerCity = city.toLowerCase();
+  if (text.toLowerCase() === lowerCity) {
+    return null;
+  }
+  if (text.toLowerCase().endsWith(lowerCity)) {
+    const rest = text.slice(0, text.length - city.length);
+    const trimmed = rest.replace(/,\s*$/, "");
+    if (trimmed !== rest && trimmed.toLowerCase().includes(lowerCity)) {
+      return trimmed;
+    }
+  }
+  return text;
+}
+
 // Turn a key such as runtime_minutes into "Runtime minutes"
 function detailLabel(key: string): string {
   const words = key.replaceAll("_", " ");
@@ -138,6 +183,57 @@ function formatRating(
   return value;
 }
 
+// a postmark with the city as real text and two short wavy cancel lines
+function Postmark({ city }: { city: string }) {
+  return (
+    <span className="item-detail-postmark">
+      <svg
+        className="item-detail-postmark-lines"
+        viewBox="0 0 36 14"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path d="M1 4 q4.375 -3 8.75 0 t8.75 0 t8.75 0 t8.75 0" />
+        <path d="M1 10 q4.375 -3 8.75 0 t8.75 0 t8.75 0 t8.75 0" />
+      </svg>
+      <span className="item-detail-postmark-city">{city}</span>
+    </span>
+  );
+}
+
+// book covers get a hardcover frame, attraction photos become a postcard
+function ArtworkFrame({
+  item,
+  orientation,
+  children,
+}: {
+  item: CatalogItem;
+  orientation: "portrait" | "landscape" | null;
+  children: ReactNode;
+}) {
+  if (item.category === "books") {
+    return <span className="item-detail-cover">{children}</span>;
+  }
+  if (item.category === "attractions") {
+    const city = formatDetail(item.details?.city)?.trim();
+    // the title is already the page heading, so the card only carries the postmark
+    return (
+      <figure
+        className="item-detail-postcard"
+        data-orientation={orientation ?? undefined}
+      >
+        {children}
+        {city ? (
+          <figcaption className="item-detail-postcard-caption">
+            <Postmark city={city} />
+          </figcaption>
+        ) : null}
+      </figure>
+    );
+  }
+  return <>{children}</>;
+}
+
 export default function ItemDetailPage() {
   const params = useParams<{
     category: string;
@@ -170,6 +266,26 @@ export default function ItemDetailPage() {
   const [sessionLoading, setSessionLoading] = useState(true);
 
   const signedIn = sessionLoading ? null : currentUserId !== null;
+
+  // ratings from the review list, so the summary follows new, edited and deleted reviews
+  const [liveRatings, setLiveRatings] = useState<{
+    itemId: number;
+    ratings: number[];
+  } | null>(null);
+  const itemId = item?.id ?? null;
+  const handleReviewsChange = useCallback(
+    function (reviews: Review[]) {
+      if (itemId !== null) {
+        setLiveRatings({
+          itemId: itemId,
+          ratings: reviews.map(function (review) {
+            return review.rating;
+          }),
+        });
+      }
+    },
+    [itemId],
+  );
 
   // Current user's saved record for this item
   const saved = useSavedItem(
@@ -344,6 +460,56 @@ export default function ItemDetailPage() {
     details.unshift(["date", item.year_or_date]);
   }
 
+  // attractions show the city once and a map link below the address or city
+  let mapLink: ReactNode = null;
+  let mapAnchor: string | null = null;
+  if (item.category === "attractions") {
+    const city = formatDetail(item.details?.city)?.trim();
+    const index = details.findIndex(([key]) => key === "address");
+    if (index !== -1) {
+      const address = streetAddress(details[index][1], city);
+      if (address) {
+        details[index] = ["address", address];
+      } else {
+        details.splice(index, 1);
+      }
+    }
+
+    // latitude and longitude stay separate in the data but share one row
+    const latitudeIndex = details.findIndex(([key]) => key === "latitude");
+    const longitudeIndex = details.findIndex(([key]) => key === "longitude");
+    if (
+      latitudeIndex !== -1 &&
+      longitudeIndex !== -1 &&
+      details[latitudeIndex][1].trim() &&
+      details[longitudeIndex][1].trim()
+    ) {
+      details[latitudeIndex] = [
+        "coordinates",
+        `${details[latitudeIndex][1]}, ${details[longitudeIndex][1]}`,
+      ];
+      details.splice(longitudeIndex, 1);
+    }
+
+    // the link goes under the address, or under the city when there is none
+    if (details.some(([key]) => key === "address")) {
+      mapAnchor = "address";
+    } else if (city && details.some(([key]) => key === "city")) {
+      mapAnchor = "city";
+    }
+    mapLink = (
+      <a
+        className="item-detail-map-link"
+        href={googleMapsUrl(item)}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        View on Google Maps <span aria-hidden="true">↗</span>
+        <span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    );
+  }
+
   const meta = metadataLine(item);
   const hasImage = Boolean(item.image_url) && !imageFailed;
 
@@ -352,17 +518,68 @@ export default function ItemDetailPage() {
     hasImage && imageSize?.src === item.image_url ? imageSize : null;
   const ratio = loadedSize ? loadedSize.ratio : null;
 
+  // attraction photos are postcards in their own two-column layout
+  const isPostcard = item.category === "attractions";
+  const orientation =
+    ratio === null ? null : ratio >= 1 ? "landscape" : "portrait";
+  // landscape postcards keep ratings below both columns, portraits keep them on the right
+  const ratingsBelow = isPostcard && orientation !== "portrait";
+
   let layout = "beside";
 
   if (hasImage && ratio === null) {
     layout = "loading";
+  } else if (isPostcard && hasImage) {
+    layout = "postcard";
   } else if (ratio !== null && ratio >= WIDE_IMAGE_RATIO) {
     layout = "wide";
   }
 
   const PlaceholderIcon = placeholderIcons[item.category];
+  let communityRating = item.community_rating;
+  let communityReviewCount = item.community_review_count;
+  if (liveRatings !== null && liveRatings.itemId === item.id) {
+    communityReviewCount = liveRatings.ratings.length;
+    communityRating =
+      communityReviewCount > 0
+        ? liveRatings.ratings.reduce(function (sum, rating) {
+            return sum + rating;
+          }, 0) / communityReviewCount
+        : null;
+  }
   const hasCommunityRating =
-    item.community_rating !== null && item.community_review_count > 0;
+    communityRating !== null && communityReviewCount > 0;
+
+  const ratingsSection = (
+    <section>
+      <h2 className="item-detail-section-title">Ratings</h2>
+      <ul className="item-detail-ratings">
+        {item.source_rating !== null ? (
+          <li>
+            <strong>{getProviderName(item.provider)} rating:</strong>{" "}
+            {formatRating(item.source_rating, item.provider)}
+            {item.source_rating_count
+              ? ` (${item.source_rating_count.toLocaleString("en-US")} ratings)`
+              : ""}
+          </li>
+        ) : null}
+        <li>
+          {hasCommunityRating && communityRating !== null ? (
+            <>
+              <strong>InterestFinder community:</strong>{" "}
+              {communityRating.toFixed(2)}/5 from{" "}
+              {communityReviewCount}{" "}
+              {communityReviewCount === 1 ? "review" : "reviews"}
+            </>
+          ) : item.source_rating !== null ? (
+            "No community ratings yet."
+          ) : (
+            "No ratings yet."
+          )}
+        </li>
+      </ul>
+    </section>
+  );
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 py-8">
@@ -416,7 +633,13 @@ export default function ItemDetailPage() {
         </CardHeader>
 
         <CardContent>
-          <div className="item-detail-body" data-layout={layout}>
+          <div
+            className="item-detail-body"
+            data-layout={layout}
+            data-orientation={
+              isPostcard && orientation ? orientation : undefined
+            }
+          >
             {/* Item artwork, shown whole at its own proportions */}
             <div
               className="item-detail-media"
@@ -430,22 +653,24 @@ export default function ItemDetailPage() {
               }
             >
               {hasImage && item.image_url ? (
-                <img
-                  src={item.image_url}
-                  alt={item.title}
-                  onLoad={(event) => {
-                    const image = event.currentTarget;
+                <ArtworkFrame item={item} orientation={orientation}>
+                  <img
+                    src={item.image_url}
+                    alt={item.title}
+                    onLoad={(event) => {
+                      const image = event.currentTarget;
 
-                    if (image.naturalWidth > 0 && image.naturalHeight > 0) {
-                      setImageSize({
-                        src: image.getAttribute("src") ?? "",
-                        ratio: image.naturalWidth / image.naturalHeight,
-                        width: image.naturalWidth,
-                      });
-                    }
-                  }}
-                  onError={() => setImageFailed(true)}
-                />
+                      if (image.naturalWidth > 0 && image.naturalHeight > 0) {
+                        setImageSize({
+                          src: image.getAttribute("src") ?? "",
+                          ratio: image.naturalWidth / image.naturalHeight,
+                          width: image.naturalWidth,
+                        });
+                      }
+                    }}
+                    onError={() => setImageFailed(true)}
+                  />
+                </ArtworkFrame>
               ) : (
                 <div className="item-detail-placeholder">
                   <PlaceholderIcon aria-hidden="true" />
@@ -463,34 +688,9 @@ export default function ItemDetailPage() {
                 </p>
               </section>
 
-              <section>
-                <h2 className="item-detail-section-title">Ratings</h2>
-                <ul className="item-detail-ratings">
-                  {item.source_rating !== null ? (
-                    <li>
-                      <strong>{getProviderName(item.provider)} rating:</strong>{" "}
-                      {formatRating(item.source_rating, item.provider)}
-                      {item.source_rating_count
-                        ? ` (${item.source_rating_count.toLocaleString("en-US")} ratings)`
-                        : ""}
-                    </li>
-                  ) : null}
-                  <li>
-                    {hasCommunityRating && item.community_rating !== null ? (
-                      <>
-                        <strong>InterestFinder community:</strong>{" "}
-                        {item.community_rating.toFixed(2)}/5 from{" "}
-                        {item.community_review_count}{" "}
-                        {item.community_review_count === 1 ? "review" : "reviews"}
-                      </>
-                    ) : (
-                      "No community ratings yet."
-                    )}
-                  </li>
-                </ul>
-              </section>
+              {isPostcard ? null : ratingsSection}
 
-              {details.length > 0 && (
+              {(details.length > 0 || mapLink) && (
                 <section>
                   <h2 className="item-detail-section-title">Details</h2>
                   <dl className="item-detail-facts">
@@ -498,13 +698,26 @@ export default function ItemDetailPage() {
                       <div key={key}>
                         <dt>{detailLabel(key)}</dt>
                         <dd>{value}</dd>
+                        {key === mapAnchor ? <dd>{mapLink}</dd> : null}
                       </div>
                     ))}
+                    {mapLink && mapAnchor === null ? (
+                      <div>
+                        <dt>Map</dt>
+                        <dd>{mapLink}</dd>
+                      </div>
+                    ) : null}
                   </dl>
                 </section>
               )}
+
+              {isPostcard && !ratingsBelow ? ratingsSection : null}
             </div>
           </div>
+
+          {ratingsBelow ? (
+            <div className="item-detail-below">{ratingsSection}</div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -521,6 +734,7 @@ export default function ItemDetailPage() {
               eligibility={
                 currentUserId !== null ? eligibility : undefined
               }
+              onReviewsChange={handleReviewsChange}
             />
           )
         ) : (

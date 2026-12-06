@@ -7,6 +7,7 @@ so these tests never call external APIs.
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from app.core.errors import install_exception_handlers
 from app.middleware.request_context import RequestContextMiddleware
@@ -35,7 +36,7 @@ def test_search_returns_standard_paginated_response() -> None:
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"data", "meta", "request_id"}
-    assert body["meta"] == {"page": 1, "page_size": 20, "total": 100, "has_next": True}
+    assert body["meta"] == {"page": 1, "page_size": 20, "total": 100, "has_next": True, "notice": None}
     assert body["data"][0]["category"] == "movies"
     assert body["request_id"] == response.headers["X-Request-ID"]
 
@@ -53,7 +54,7 @@ def test_search_passes_category_filters() -> None:
 
 def test_search_pagination_parameters() -> None:
     body = make_client().get("/api/v1/items", params={"category": "music", "page": 5, "page_size": 20}).json()
-    assert body["meta"] == {"page": 5, "page_size": 20, "total": 100, "has_next": False}
+    assert body["meta"] == {"page": 5, "page_size": 20, "total": 100, "has_next": False, "notice": None}
     assert len(body["data"]) == 20
 
 
@@ -119,6 +120,22 @@ def test_home_returns_sections() -> None:
     assert response.status_code == 200
     sections = response.json()["data"]["sections"]
     assert [s["category"] for s in sections] == ["movies", "books", "music", "attractions"]
+
+
+class BrokenStore:
+    """A database that fails when asked for ratings."""
+
+    def add_community(self, items):
+        raise OperationalError("select", {}, Exception("database is down"))
+
+
+def test_home_still_loads_when_ratings_cannot_be_read() -> None:
+    response = make_client(store=BrokenStore()).get("/api/v1/home")
+
+    assert response.status_code == 200
+    items = response.json()["data"]["sections"][0]["items"]
+    assert items
+    assert all(item["community_rating"] is None for item in items)
 
 
 def test_provider_responses_never_leak_raw_fields() -> None:

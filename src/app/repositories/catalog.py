@@ -15,7 +15,7 @@ from decimal import Decimal
 from typing import Any
 
 from fastapi import Depends
-from sqlalchemy import inspect, select
+from sqlalchemy import func, inspect, select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -24,6 +24,7 @@ from app.models.book_details import BookDetails
 from app.models.catalog_item import CatalogItem
 from app.models.movie_details import MovieDetails
 from app.models.music_details import MusicDetails
+from app.models.review import Review
 from app.schemas.catalog import CatalogItemOut, Category, Provider
 
 # Fields copied from the provider every time an item is refreshed.
@@ -164,8 +165,57 @@ class CatalogRepository:
         }
         return details or None
 
+    def _community(self, item_id: int) -> tuple[float | None, int]:
+        """Average InterestFinder rating (1-5) and review count for one item."""
+
+        average, count = self.db.execute(
+            select(func.avg(Review.rating), func.count(Review.id)).where(Review.item_id == item_id)
+        ).one()
+        if not count:
+            return None, 0
+        return round(float(average), 2), count
+
+    def add_community(self, items: list[CatalogItemOut]) -> list[CatalogItemOut]:
+        """Copies of provider items with the InterestFinder rating of any that members reviewed.
+
+        Items from a provider list carry no community rating, so the home page and
+        recommendations look them up here, in one query.
+        """
+
+        external_ids = {item.external_id for item in items}
+        if not external_ids:
+            return items
+        rows = self.db.execute(
+            select(
+                CatalogItem.category,
+                CatalogItem.provider,
+                CatalogItem.external_id,
+                func.avg(Review.rating),
+                func.count(Review.id),
+            )
+            .join(Review, Review.item_id == CatalogItem.id)
+            .where(CatalogItem.external_id.in_(external_ids))
+            .group_by(CatalogItem.id, CatalogItem.category, CatalogItem.provider, CatalogItem.external_id)
+        ).all()
+        ratings = {
+            (_plain(category), _plain(provider), external_id): (round(float(average), 2), count)
+            for category, provider, external_id, average, count in rows
+        }
+
+        result = []
+        for item in items:
+            found = ratings.get((item.category.value, item.provider.value, item.external_id))
+            if found is None:
+                result.append(item)
+            else:
+                result.append(
+                    item.model_copy(update={"community_rating": found[0], "community_review_count": found[1]})
+                )
+        return result
+
     def _to_schema(self, row: CatalogItem) -> CatalogItemOut:
         category = Category(_plain(row.category))
+        community_rating, community_review_count = self._community(row.id)
         return CatalogItemOut(
             id=row.id,
             category=category,
@@ -177,8 +227,8 @@ class CatalogRepository:
             year_or_date=row.year_or_date,
             source_rating=_from_db(row.source_rating),
             source_rating_count=row.source_rating_count,
-            community_rating=_from_db(getattr(row, "community_rating", None)),
-            community_review_count=getattr(row, "community_review_count", 0) or 0,
+            community_rating=community_rating,
+            community_review_count=community_review_count,
             details=self._details_dict(row, category),
         )
 

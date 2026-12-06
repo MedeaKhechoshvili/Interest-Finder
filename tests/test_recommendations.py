@@ -450,3 +450,31 @@ def test_a_category_without_unseen_matches_gives_its_spot_away(recommendation_cl
 
     assert [category for category, _, _ in result] == ["movies", "movies", "movies", "music"]
     assert "Dune" not in [title for _, title, _ in result]
+
+
+def test_suggestions_carry_the_community_rating(recommendation_client):
+    client, ids = recommendation_client
+    rate(client, sign_up(client), ids["kid-a"], 4)
+    headers = sign_up(client)
+    rate(client, headers, ids["ok-computer"], 5)
+
+    items = {entry["item"]["title"]: entry["item"] for entry in recommendations(client, headers)["items"]}
+
+    assert items["Kid A"]["community_rating"] == 4.0
+    assert items["Kid A"]["community_review_count"] == 1
+    assert items["Amnesiac"]["community_rating"] is None
+    assert items["Amnesiac"]["community_review_count"] == 0
+
+
+def test_home_items_carry_the_community_rating(recommendation_client):
+    client, ids = recommendation_client
+    rate(client, sign_up(client), ids["ok-computer"], 5)
+    rate(client, sign_up(client), ids["ok-computer"], 4)
+
+    response = client.get("/api/v1/home")
+
+    assert response.status_code == 200
+    music = next(section for section in response.json()["data"]["sections"] if section["category"] == "music")
+    rated = {item["title"]: (item["community_rating"], item["community_review_count"]) for item in music["items"]}
+    assert rated["OK Computer"] == (4.5, 2)
+    assert all(value == (None, 0) for title, value in rated.items() if title != "OK Computer")

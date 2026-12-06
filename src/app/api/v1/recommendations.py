@@ -116,9 +116,12 @@ async def get_recommendations(
             sources.append(Source(item=item, weight=interest_weight(entry.rating), order=order))
 
     ranked = score_candidates(sources, candidates, excluded)
+    chosen = pick_with_variety(ranked)
+    # the cards show what members thought of each suggestion
+    rated = repository.add_community([choice.item for choice in chosen])
     items = [
-        RecommendationOut(item=choice.item, reason=choice.reason, score=choice.score)
-        for choice in pick_with_variety(ranked)
+        RecommendationOut(item=item, reason=choice.reason, score=choice.score)
+        for choice, item in zip(chosen, rated)
     ]
     return RecommendationsResponse(
         data=RecommendationsData(items=items, has_activity=True),

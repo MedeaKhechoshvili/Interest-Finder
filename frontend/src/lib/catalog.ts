@@ -2,7 +2,16 @@
 
 export type Category = "movies" | "books" | "music" | "attractions";
 
-export type FilterName = "year" | "author" | "subject" | "artist" | "city";
+export type FilterName =
+  | "director"
+  | "artist"
+  | "author"
+  | "year"
+  | "genre"
+  | "subject"
+  | "city";
+
+export type Filters = Partial<Record<FilterName, string>>;
 
 // one item in the backend's normalized catalog format
 export interface CatalogItem {
@@ -26,6 +35,8 @@ export interface PaginationMeta {
   page_size: number;
   total: number;
   has_next: boolean;
+  // explains when a provider could only check a filter on part of its matches
+  notice?: string | null;
 }
 
 // GET /items returns the results inside data and the paging inside meta
@@ -47,7 +58,7 @@ export interface DiscoverParams {
   q: string;
   category: Category | null;
   page: number;
-  filters: Partial<Record<FilterName, string>>;
+  filters: Filters;
 }
 
 export const pageSize = 20;
@@ -64,35 +75,55 @@ export const categories: { value: Category; label: string }[] = [
   { value: "attractions", label: "Attractions" },
 ];
 
-// each category only shows the filters its provider supports
+const yearField = function (label: string): FilterField {
+  return { name: "year", label: label, placeholder: "e.g. 1999", numeric: true };
+};
+
+// each category shows the filters that fit it, below the keyword search
 export const categoryFilters: Record<Category, FilterField[]> = {
   movies: [
     {
-      name: "year",
-      label: "Release year",
-      placeholder: "e.g. 1999",
-      numeric: true,
-    },
-  ],
-  books: [
-    {
-      name: "author",
-      label: "Author",
-      placeholder: "e.g. Frank Herbert",
+      name: "director",
+      label: "Director",
+      placeholder: "e.g. Nolan",
       numeric: false,
     },
+    yearField("Release year"),
     {
-      name: "subject",
-      label: "Subject",
-      placeholder: "e.g. Science fiction",
+      name: "genre",
+      label: "Genre",
+      placeholder: "e.g. Science Fiction",
       numeric: false,
     },
   ],
   music: [
     {
       name: "artist",
-      label: "Artist",
+      label: "Artist or band",
       placeholder: "e.g. Radiohead",
+      numeric: false,
+    },
+    yearField("Release year"),
+    {
+      name: "genre",
+      label: "Genre",
+      placeholder: "e.g. Art Rock",
+      numeric: false,
+    },
+  ],
+  books: [
+    {
+      name: "author",
+      label: "Author",
+      placeholder: "e.g. Tolkien",
+      numeric: false,
+    },
+    yearField("Publication year"),
+    {
+      // the book catalog keeps genres in its subject categories
+      name: "subject",
+      label: "Genre",
+      placeholder: "e.g. Fantasy",
       numeric: false,
     },
   ],
@@ -100,7 +131,7 @@ export const categoryFilters: Record<Category, FilterField[]> = {
     {
       name: "city",
       label: "City",
-      placeholder: "e.g. San Diego",
+      placeholder: "e.g. Tbilisi",
       numeric: false,
     },
   ],
@@ -168,7 +199,7 @@ export function readDiscoverParams(
   const categoryText = firstValue(search.category);
   let category: Category | null = null;
   let page = 1;
-  const filters: Partial<Record<FilterName, string>> = {};
+  const filters: Filters = {};
 
   if (isCategory(categoryText)) {
     category = categoryText;
@@ -200,6 +231,31 @@ export function readDiscoverParams(
   }
 
   return { q: q, category: category, page: page, filters: filters };
+}
+
+// the filters from one category that the next category also has
+export function sharedFilters(filters: Filters, category: Category | null) {
+  const kept: Filters = {};
+
+  if (!category) {
+    return kept;
+  }
+
+  for (const field of categoryFilters[category]) {
+    const value = (filters[field.name] || "").trim();
+
+    if (value && (!field.numeric || yearError(value) === "")) {
+      kept[field.name] = value;
+    }
+  }
+
+  return kept;
+}
+
+export function hasFilters(filters: Filters) {
+  return Object.values(filters).some(function (value) {
+    return Boolean(value && value.trim());
+  });
 }
 
 function toSearchParams(params: DiscoverParams) {

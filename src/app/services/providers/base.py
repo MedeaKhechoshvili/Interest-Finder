@@ -24,12 +24,17 @@ ITEM_NOT_FOUND = "ITEM_NOT_FOUND"
 
 _HTML_TAG = re.compile(r"<[^>]+>")
 
+# filters a provider cannot apply itself are checked on at most this many matches
+SCAN_LIMIT = 200
+
 
 class ProviderPage(BaseModel):
     """One page of normalized results from a single provider."""
 
     items: list[CatalogItemOut]
     total: int
+    # explains when a filter could only be checked on part of the matches
+    notice: str | None = None
 
 
 class CatalogProvider(ABC):
@@ -78,7 +83,7 @@ class CatalogProvider(ABC):
         if skip and result.total > first_page * limit:
             next_result = await self.search(query, first_page + 1, limit, filters)
             items += next_result.items
-        return ProviderPage(items=items[:limit], total=result.total)
+        return ProviderPage(items=items[:limit], total=result.total, notice=result.notice)
 
     def results_list(self, data: Any, key: str) -> list[Any]:
         """Return data[key] as a list, or raise a 502 if the response has the wrong shape.
@@ -183,3 +188,64 @@ def to_int(value: Any) -> int | None:
         return int(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+
+def filter_text(filters: dict[str, Any], key: str) -> str | None:
+    """Return a trimmed text filter, or None when it is missing or blank."""
+
+    value = filters.get(key)
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
+
+
+def filter_year(filters: dict[str, Any]) -> str | None:
+    """Return the year filter as four digits, or None when it is not set."""
+
+    year = filter_text(filters, "year")
+    return year if year and year.isdigit() and len(year) == 4 else None
+
+
+def year_of(value: Any) -> str | None:
+    """First four characters of a date such as "1999-03-31", when they form a year."""
+
+    if not isinstance(value, str) or len(value) < 4 or not value[:4].isdigit():
+        return None
+    return value[:4]
+
+
+def same_text(first: Any, second: Any) -> bool:
+    """Case-insensitive equality, used for genres that must match as a whole."""
+
+    return isinstance(first, str) and isinstance(second, str) and (
+        first.strip().casefold() == second.strip().casefold()
+    )
+
+
+def contains_text(text: Any, part: str) -> bool:
+    """Case-insensitive "contains", used for partial names such as Nolan."""
+
+    return isinstance(text, str) and part.strip().casefold() in text.casefold()
+
+
+def loose_genre_notice(
+    items: list[CatalogItemOut], key: str, genre: str | None, provider_name: str
+) -> str | None:
+    """Explain when a provider's genre search returned items without that exact genre.
+
+    Some providers match genre words rather than whole genres, so "Rock" can
+    also find an album tagged only "Art Rock". The results are kept, and the
+    notice tells the user why.
+    """
+
+    if not genre:
+        return None
+    for item in items:
+        values = as_list((item.details or {}).get(key))
+        if not any(same_text(value, genre) for value in values):
+            return (
+                f"{provider_name} matches genre words, so some results do not "
+                f'list exactly "{genre}" as their genre.'
+            )
+    return None
