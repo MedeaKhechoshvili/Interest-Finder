@@ -1,12 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
-import { ArrowRight, Bookmark, ImageOff, Star } from "lucide-react";
-import { useAuthPrompt } from "@/components/auth-prompt";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { ArrowRight, ImageOff, Star } from "lucide-react";
+import BookmarkButton from "@/components/bookmark-button";
 import { Card } from "@/components/ui/card";
-import { useHydrated } from "@/lib/use-hydrated";
 import {
   getCategoryLabel,
   getHomeImageUrl,
@@ -15,7 +13,6 @@ import {
   getItemPath,
 } from "@/lib/home";
 import type { HomeItem } from "@/lib/home";
-import { createSavedItem, resolveCatalogItemId } from "@/lib/saved-items";
 import { imageSizeStyle, readImageSize } from "@/lib/image-shape";
 import type { ImageSize } from "@/lib/image-shape";
 
@@ -31,120 +28,6 @@ interface HomeItemCardProps {
   layout?: "stacked" | "horizontal";
   // a detail link that remembers where the card was shown
   href?: string;
-}
-
-interface HomeBookmarkProps {
-  item: HomeItem;
-  saved: boolean;
-  onSaved?: () => void;
-}
-
-function HomeBookmark(props: HomeBookmarkProps) {
-  const { requireAuth, signedIn } = useAuthPrompt();
-  const hydrated = useHydrated();
-  const descriptionId = useId();
-  const [savedHere, setSavedHere] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
-  const saved = props.saved || savedHere;
-
-  let description = "Log in to save items.";
-  if (signedIn) {
-    description = "Save to your Planned list.";
-  }
-  if (saved) {
-    description = "Saved in My Lists.";
-  }
-
-  async function handleClick() {
-    // guests see the shared login prompt and come back to home afterward
-    if (!requireAuth("/")) {
-      return;
-    }
-    if (saving || saved) {
-      return;
-    }
-
-    setSaving(true);
-    setMessage("");
-
-    try {
-      // saving needs the local catalog id, not the provider id
-      const itemId = await resolveCatalogItemId(
-        props.item.id,
-        props.item.category,
-        props.item.external_id,
-      );
-      let result = "Added to your Planned list.";
-
-      try {
-        await createSavedItem(itemId);
-      } catch (error) {
-        // the backend answers with a conflict when the item is already saved
-        if (!(error instanceof Error) || !/already saved/i.test(error.message)) {
-          throw error;
-        }
-        result = "This item is already in your list.";
-      }
-
-      setSavedHere(true);
-      setMessage(result);
-      if (props.onSaved) {
-        props.onSaved();
-      }
-    } catch (error) {
-      if (error instanceof Error && error.message) {
-        setMessage(error.message);
-      } else {
-        setMessage("We could not save this item. Please try again.");
-      }
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  let pressed;
-  if (signedIn) {
-    pressed = saved;
-  }
-
-  // only signed in users can save, so guests do not get an empty status region
-  let status = null;
-  if (signedIn) {
-    let messageClass = "sr-only";
-    if (message) {
-      messageClass = "home-save-message";
-    }
-    status = (
-      <p className={messageClass} role="status">
-        {message}
-      </p>
-    );
-  }
-
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="home-bookmark"
-        aria-label={"Save " + props.item.title}
-        title={description}
-        aria-describedby={descriptionId}
-        aria-pressed={pressed}
-        aria-busy={saving}
-        disabled={!hydrated || saving || saved}
-        onClick={handleClick}
-      >
-        <Bookmark aria-hidden="true" fill={saved ? "currentColor" : "none"} />
-      </Button>
-      <span id={descriptionId} className="sr-only">
-        {description}
-      </span>
-      {status}
-    </>
-  );
 }
 
 export default function HomeItemCard(props: HomeItemCardProps) {
@@ -200,24 +83,7 @@ export default function HomeItemCard(props: HomeItemCardProps) {
 
   let ratingContent = <span className="home-no-rating">Not rated yet</span>;
   if (rating) {
-    const stars = [];
-    for (let number = 1; number <= 5; number += 1) {
-      let className = "home-rating-star";
-      if (number <= rating.value) {
-        className += " home-rating-star-filled";
-      }
-      stars.push(
-        <Star key={number} className={className} aria-hidden="true" />,
-      );
-    }
-    let maximum = null;
-    if (rating.maximum !== 5) {
-      maximum = <span>/{rating.maximum}</span>;
-    }
-    let desktopStars = null;
-    if (rating.maximum === 5) {
-      desktopStars = <span className="home-rating-stars">{stars}</span>;
-    }
+    // one star and the score with its scale, so every source reads the same way
     ratingContent = (
       <span
         className="home-rating"
@@ -230,18 +96,17 @@ export default function HomeItemCard(props: HomeItemCardProps) {
         }
         title={rating.source + " rating"}
       >
-        {desktopStars}
         <span className="home-rating-number">
           <Star aria-hidden="true" />
           {rating.value.toFixed(1)}
-          {maximum}
+          <span>/{rating.maximum}</span>
         </span>
       </span>
     );
   }
 
   const bookmark = (
-    <HomeBookmark
+    <BookmarkButton
       item={item}
       saved={props.saved === true}
       onSaved={props.onSaved}

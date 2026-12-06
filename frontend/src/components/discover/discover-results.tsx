@@ -2,26 +2,59 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { RotateCcw } from "lucide-react";
+import { Info, RotateCcw } from "lucide-react";
+import { useAuthPrompt } from "@/components/auth-prompt";
+import BookmarkButton from "@/components/bookmark-button";
 import ItemCard from "@/components/item-card";
 import Pagination from "@/components/discover/pagination";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { apiRequest } from "@/lib/api";
-import { categoryLabel, discoverUrl, itemsApiPath } from "@/lib/catalog";
+import { ApiError, apiRequest } from "@/lib/api";
+import {
+  categoryLabel,
+  discoverUrl,
+  hasFilters,
+  itemsApiPath,
+} from "@/lib/catalog";
 import type { DiscoverParams, ItemsResponse } from "@/lib/catalog";
 import { discoverDetailHref } from "@/lib/detail-return";
+import { getSavedItems } from "@/lib/saved-items";
 
 interface DiscoverResultsProps {
   params: DiscoverParams;
 }
 
-type Status = "loading" | "error" | "done";
+type Status = "loading" | "error" | "invalid" | "done";
+
+function itemKey(item: { category: string; external_id: string }) {
+  return item.category + ":" + item.external_id;
+}
+
+// one request for the whole list tells which bookmarks start filled
+async function loadSavedKeys() {
+  try {
+    const savedItems = await getSavedItems();
+    const keys = new Set<string>();
+
+    for (const savedItem of savedItems) {
+      if (savedItem.catalog_item) {
+        keys.add(itemKey(savedItem.catalog_item));
+      }
+    }
+
+    return keys;
+  } catch {
+    // the bookmarks still save without this list
+    return new Set<string>();
+  }
+}
 
 export default function DiscoverResults(props: DiscoverResultsProps) {
   const params = props.params;
+  const { signedIn } = useAuthPrompt();
   const [status, setStatus] = useState<Status>("loading");
   const [result, setResult] = useState<ItemsResponse | null>(null);
+  const [savedKeys, setSavedKeys] = useState<Set<string>>(new Set());
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const apiPath = itemsApiPath(params);
@@ -32,18 +65,27 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
     function () {
       // an older search finishing late must not replace newer results
       let current = true;
+      let savedRequest = Promise.resolve(new Set<string>());
 
-      apiRequest(apiPath)
-        .then(function (data: ItemsResponse) {
+      if (signedIn) {
+        savedRequest = loadSavedKeys();
+      }
+
+      Promise.all([apiRequest(apiPath), savedRequest])
+        .then(function ([data, keys]: [ItemsResponse, Set<string>]) {
           if (current) {
             setResult(data);
+            setSavedKeys(keys);
             setStatus("done");
           }
         })
         .catch(function (requestError: Error) {
           if (current) {
             setError(requestError.message || "Something went wrong.");
-            setStatus("error");
+            // a 400 means the search itself cannot run, such as an unknown city
+            const invalid =
+              requestError instanceof ApiError && requestError.status === 400;
+            setStatus(invalid ? "invalid" : "error");
           }
         });
 
@@ -51,7 +93,7 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
         current = false;
       };
     },
-    [apiPath, attempt],
+    [apiPath, attempt, signedIn],
   );
 
   function retry() {
@@ -73,6 +115,32 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
           {[1, 2, 3, 4, 5, 6, 7, 8].map(function (number) {
             return <div className="discover-skeleton" key={number} />;
           })}
+        </div>
+      </section>
+    );
+  }
+
+  let clearFilters = null;
+
+  if (hasFilters(params.filters)) {
+    // clearing keeps the keyword and the category
+    clearFilters = (
+      <Link
+        href={discoverUrl({ ...params, page: 1, filters: {} })}
+        className="discover-reset"
+      >
+        Clear filters
+      </Link>
+    );
+  }
+
+  if (status === "invalid") {
+    return (
+      <section className="discover-results">
+        <div className="discover-empty" role="status">
+          <h2>We could not run this search.</h2>
+          <p>{error}</p>
+          {clearFilters}
         </div>
       </section>
     );
@@ -106,29 +174,23 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
 
   if (items.length === 0) {
     let message = "No results found.";
+    let hint = "Try different words or another category.";
 
     if (params.q) {
       message = 'No results found for "' + params.q + '".';
     }
 
-    let clearFilters = null;
-
-    if (Object.keys(params.filters).length > 0) {
-      clearFilters = (
-        <Link
-          href={discoverUrl({ ...params, page: 1, filters: {} })}
-          className="discover-reset"
-        >
-          Remove filters
-        </Link>
-      );
+    if (clearFilters) {
+      message = "No results match these filters.";
+      hint =
+        "Every filter has to match. Try fewer filters, or check the spelling.";
     }
 
     return (
       <section className="discover-results">
         <div className="discover-empty" role="status">
           <h2>{message}</h2>
-          <p>Try different words, another category, or fewer filters.</p>
+          <p>{hint}</p>
           {clearFilters}
         </div>
       </section>
@@ -155,14 +217,28 @@ export default function DiscoverResults(props: DiscoverResultsProps) {
         Showing {first}–{last} of {meta.total.toLocaleString("en-US")} results
         in {scope}
       </p>
+      {meta.notice ? (
+        <Alert className="discover-notice">
+          <Info aria-hidden="true" />
+          <AlertDescription>{meta.notice}</AlertDescription>
+        </Alert>
+      ) : null}
       <div className="discover-grid" data-layout={layout}>
         {items.map(function (item, index) {
+          const key = itemKey(item);
           return (
             <ItemCard
-              key={item.category + ":" + item.external_id}
+              key={key}
               item={item}
               href={discoverDetailHref(item, params)}
               eagerImage={index < 4}
+              bookmark={
+                <BookmarkButton
+                  item={item}
+                  saved={savedKeys.has(key)}
+                  returnTo={discoverUrl(params)}
+                />
+              }
             />
           );
         })}

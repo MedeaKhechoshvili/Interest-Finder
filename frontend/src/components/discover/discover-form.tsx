@@ -12,8 +12,10 @@ import {
   categories,
   categoryFilters,
   discoverUrl,
+  hasFilters,
   maxFilterLength,
   maxQueryLength,
+  sharedFilters,
   yearError,
 } from "@/lib/catalog";
 import type { Category, DiscoverParams, FilterName } from "@/lib/catalog";
@@ -40,10 +42,25 @@ export default function DiscoverForm(props: DiscoverFormProps) {
     setErrors({});
   }
 
-  // changing the category starts a new search on page 1
+  // changing the category starts a new search on page 1 and keeps only the
+  // filters the new category also has, such as the year
   function chooseCategory(value: Category | null) {
     router.push(
-      discoverUrl({ q: query.trim(), category: value, page: 1, filters: {} }),
+      discoverUrl({
+        q: query.trim(),
+        category: value,
+        page: 1,
+        filters: sharedFilters(filters, value),
+      }),
+    );
+  }
+
+  // clearing the filters keeps the keyword and the category
+  function clearFilters() {
+    setFilters({});
+    setErrors({});
+    router.push(
+      discoverUrl({ q: query.trim(), category: category, page: 1, filters: {} }),
     );
   }
 
@@ -91,10 +108,29 @@ export default function DiscoverForm(props: DiscoverFormProps) {
   }
 
   let filterFields = null;
+  let clearButton = null;
+
+  if (category && (hasFilters(filters) || hasFilters(props.initial.filters))) {
+    clearButton = (
+      <Button
+        type="button"
+        variant="outline"
+        className="discover-clear-filters"
+        onClick={clearFilters}
+      >
+        Clear filters
+      </Button>
+    );
+  }
 
   if (category) {
     filterFields = (
-      <div className="discover-filters">
+      <div
+        className="discover-filters"
+        role="group"
+        aria-label="Filters"
+        data-count={categoryFilters[category].length}
+      >
         {categoryFilters[category].map(function (field) {
           const id = "filter-" + field.name;
           const error = errors[field.name];
@@ -182,6 +218,7 @@ export default function DiscoverForm(props: DiscoverFormProps) {
             <Search aria-hidden="true" />
             Search
           </Button>
+          {clearButton}
           <Link href="/discover" className="discover-reset">
             Clear search
           </Link>

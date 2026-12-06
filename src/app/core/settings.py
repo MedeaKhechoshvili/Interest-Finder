@@ -13,7 +13,8 @@ class Settings(BaseSettings):
     app_name: str = "InterestFinder API"
     app_version: str = "1.0.0"
     environment: Literal["development", "testing", "production"] = "development"
-    database_url: str = "sqlite:///./interestfinder.db"
+    # the application database is postgresql; tests use their own temporary sqlite databases
+    database_url: str = "postgresql+psycopg://interestfinder:interestfinder@127.0.0.1:5432/interestfinder"
     cors_origins: str = "http://localhost:5173,http://localhost:3000"
     log_level: str = "INFO"
 

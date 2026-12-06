@@ -30,15 +30,20 @@
 .discover-form {
   margin-top: 24px;
 }
+/* the keyword comes first, with the category filters on the row below */
 .discover-search-row {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 16px;
 }
 .discover-filters {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
+}
+.discover-filters[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 360px;
 }
 .discover-field {
   display: flex;
@@ -56,7 +61,15 @@
   font-size: 1rem;
 }
 .discover-query {
-  flex: 1 1 320px;
+  min-width: 0;
+}
+.discover-filters .discover-field {
+  min-width: 0;
+}
+.discover-clear-filters {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 32px;
 }
 .discover-field-error {
   color: var(--destructive);
@@ -141,8 +154,9 @@
   background: var(--muted);
   color: transparent;
 }
+/* room on the right so long titles do not run under the bookmark */
 .discover-grid[data-layout="all"] .item-card-body {
-  padding: 0;
+  padding: 0 44px 0 0;
 }
 .discover-grid[data-layout="all"] .item-card-placeholder {
   position: static;
@@ -181,6 +195,52 @@
   width: calc(100% - 28px);
   height: calc(100% - 28px);
 }
+/* books: a quiet hardcover look, sized to the real cover so it hugs narrow ones */
+.discover-grid[data-layout="books"] .item-card-image {
+  container-type: size;
+}
+.discover-grid[data-layout="books"] .item-card-image:is([data-shape="portrait"], [data-shape="square"], [data-shape="landscape"]) {
+  /* the cover's own size inside the mat, from its real proportions */
+  --cover-w: min(100cqw - 34px, (100cqh - 28px) * var(--image-ratio));
+  --cover-h: calc(var(--cover-w) / var(--image-ratio));
+  --cover-left: calc(50% - var(--cover-w) / 2 - 3px);
+  --cover-top: calc(50% - var(--cover-h) / 2);
+}
+.discover-grid[data-layout="books"] .item-card-image:is([data-shape="portrait"], [data-shape="square"], [data-shape="landscape"]) img {
+  inset: auto;
+  top: var(--cover-top);
+  left: var(--cover-left);
+  width: var(--cover-w);
+  height: var(--cover-h);
+  border-radius: 2px 3px 3px 2px;
+  /* two cream page edges on the right, each a little shorter than the cover */
+  box-shadow:
+    3px 0 0 -1px #fbf5ea,
+    4px 0 0 -1px #d8cbb3,
+    6px 0 0 -2px #f4ecdd,
+    7px 0 0 -2px #cdbfa5,
+    4px 6px 12px -4px #193d3033;
+}
+/* a fine crease along the spine, laid over the cover's left edge */
+.discover-grid[data-layout="books"] .item-card-image:is([data-shape="portrait"], [data-shape="square"], [data-shape="landscape"])::after {
+  content: "";
+  position: absolute;
+  top: var(--cover-top);
+  left: var(--cover-left);
+  width: 12px;
+  height: var(--cover-h);
+  border-radius: 2px 0 0 2px;
+  background: linear-gradient(
+    to right,
+    rgb(0 0 0 / 0.14) 0,
+    rgb(255 255 255 / 0.1) 3px,
+    transparent 5px,
+    rgb(0 0 0 / 0.18) 6px,
+    rgb(255 255 255 / 0.22) 7.5px,
+    transparent 12px
+  );
+  pointer-events: none;
+}
 /* attractions get a landscape preview */
 .discover-grid[data-layout="attractions"] .item-card-image {
   aspect-ratio: 3 / 2;
@@ -210,6 +270,9 @@
 }
 .discover-error {
   margin-bottom: 16px;
+}
+.discover-notice {
+  margin-bottom: 20px;
 }
 .discover-error p + p {
   margin-top: 4px;
@@ -276,9 +339,13 @@
   .discover-controls {
     padding: 16px;
   }
-  .discover-field,
-  .discover-filters {
-    flex: 1 1 100%;
+  /* on small screens every control gets its own row, with its label above */
+  .discover-filters,
+  .discover-filters[data-count="1"] {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+  }
+  .discover-field {
     min-width: 0;
   }
   .discover-grid {
@@ -301,7 +368,8 @@
 }
 
 @media (max-width: 480px) {
-  .discover-submit {
+  .discover-submit,
+  .discover-clear-filters {
     flex: 1;
   }
   .discover-page-link {

@@ -3,6 +3,8 @@
 Each test uses a fresh in-memory SQLite database built from the real models.
 """
 
+from datetime import datetime, timezone
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -19,6 +21,8 @@ from app.models.book_details import BookDetails
 from app.models.catalog_item import CatalogItem
 from app.models.movie_details import MovieDetails
 from app.models.music_details import MusicDetails
+from app.models.review import Review
+from app.models.user import User
 from app.repositories.catalog import CatalogRepository
 from app.routes.catalog import router as catalog_router
 from app.schemas.catalog import CatalogItemOut, Category, Provider
@@ -116,6 +120,56 @@ def test_get_returns_stored_item_with_details_and_floats(db: Session) -> None:
     assert stored.details["cast"] == ["Edward Norton", "Brad Pitt"]
 
 
+def add_reviews(session: Session, item_id: int, ratings: list[int]) -> None:
+    """One member per rating, each leaving one review of the item."""
+
+    now = datetime.now(timezone.utc)
+    for number, rating in enumerate(ratings):
+        user = User(
+            full_name=f"Member {number}",
+            email=f"member-{item_id}-{number}@example.com",
+            password_hash="not-a-real-hash",
+            terms_accepted_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        session.add(user)
+        session.flush()
+        session.add(Review(user_id=user.id, item_id=item_id, rating=rating, created_at=now, updated_at=now))
+    session.commit()
+
+
+def test_item_without_reviews_has_no_community_rating(db: Session) -> None:
+    saved = CatalogRepository(db).save(movie())
+
+    assert saved.community_rating is None
+    assert saved.community_review_count == 0
+
+
+def test_community_rating_is_the_average_of_member_reviews(db: Session) -> None:
+    repository = CatalogRepository(db)
+    saved = repository.save(movie())
+    add_reviews(db, saved.id, [5, 4, 4])
+
+    stored = repository.get(Category.movies, Provider.tmdb, "550")
+
+    assert stored.community_rating == 4.33
+    assert stored.community_review_count == 3
+
+
+def test_community_rating_only_counts_reviews_of_that_item(db: Session) -> None:
+    repository = CatalogRepository(db)
+    first = repository.save(movie())
+    other = repository.save(movie(external_id="551", title="Another Film"))
+    add_reviews(db, other.id, [1, 2])
+
+    stored = repository.get(Category.movies, Provider.tmdb, "550")
+
+    assert stored.id == first.id
+    assert stored.community_rating is None
+    assert stored.community_review_count == 0
+
+
 def test_get_returns_none_for_unknown_item(db: Session) -> None:
     assert CatalogRepository(db).get(Category.books, Provider.google_books, "nope") is None
 
@@ -199,6 +253,18 @@ def test_item_details_endpoint_stores_item_and_returns_same_id_each_time(session
     assert second["id"] == first["id"]
     with session_factory() as session:
         assert len(session.scalars(select(CatalogItem)).all()) == 1
+
+
+def test_item_details_endpoint_returns_the_community_rating(session_factory) -> None:
+    client = make_client(session_factory, make_service())
+    item_id = client.get("/api/v1/items/movies/550").json()["data"]["id"]
+    with session_factory() as session:
+        add_reviews(session, item_id, [5, 3])
+
+    data = client.get("/api/v1/items/movies/550").json()["data"]
+
+    assert data["community_rating"] == 4.0
+    assert data["community_review_count"] == 2
 
 
 def test_item_details_endpoint_serves_stored_copy_when_provider_is_down(session_factory) -> None:

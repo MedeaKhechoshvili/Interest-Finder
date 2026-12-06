@@ -1,5 +1,16 @@
 import { goToPage } from "@/lib/navigation";
 
+// an error answer from the backend, with its http status
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
 // feature pages can use this function without reading the session cookie
 export async function apiRequest(path: string, method = "GET", data?: object) {
   if (!path.startsWith("/") || path.startsWith("//")) {
@@ -32,7 +43,7 @@ export async function apiRequest(path: string, method = "GET", data?: object) {
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(result.message);
+    throw new ApiError(result.message, response.status);
   }
 
   return result;

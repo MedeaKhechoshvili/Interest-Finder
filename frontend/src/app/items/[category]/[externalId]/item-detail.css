@@ -95,6 +95,186 @@
   opacity: 0;
 }
 
+/* books: the same quiet hardcover look as in Discover. the frame takes the
+   cover's size, so the crease and page edges hug the real cover */
+.item-detail-cover {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.item-detail-body[data-layout="beside"] .item-detail-cover {
+  width: min(
+    100%,
+    calc(min(420px, 60svh) * var(--image-ratio, 1)),
+    calc(var(--image-width, 340px) * 1.5)
+  );
+}
+
+.item-detail-body[data-layout="wide"] .item-detail-cover {
+  width: 100%;
+}
+
+.item-detail-body:is([data-layout="beside"], [data-layout="wide"]) .item-detail-media .item-detail-cover img {
+  width: 100%;
+  border-radius: 3px 4px 4px 3px;
+  /* two cream page edges on the right, each a little shorter than the cover */
+  box-shadow:
+    4px 0 0 -1px #fbf5ea,
+    5px 0 0 -1px #d8cbb3,
+    8px 0 0 -2px #f4ecdd,
+    9px 0 0 -2px #cdbfa5,
+    6px 10px 20px -8px #193d3033;
+}
+
+/* a fine crease along the spine, laid over the cover's left edge */
+.item-detail-body:is([data-layout="beside"], [data-layout="wide"]) .item-detail-cover::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 16px;
+  border-radius: 3px 0 0 3px;
+  background: linear-gradient(
+    to right,
+    rgb(0 0 0 / 0.14) 0,
+    rgb(255 255 255 / 0.1) 4px,
+    transparent 7px,
+    rgb(0 0 0 / 0.18) 8px,
+    rgb(255 255 255 / 0.22) 10px,
+    transparent 16px
+  );
+  pointer-events: none;
+}
+
+/* while the size is unknown the frame stays out of the way */
+.item-detail-body[data-layout="loading"] .item-detail-cover {
+  position: static;
+}
+
+/* attractions: the photo is a postcard on warm white paper, left of the text.
+   the paper sits close to the photo, and the city postmark has a slim margin below */
+.item-detail-postcard {
+  --paper: 8px;
+  container: postcard / inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: #fffaf2;
+  box-shadow:
+    0 1px 2px rgb(27 58 45 / 0.08),
+    0 10px 24px -14px rgb(27 58 45 / 0.35);
+}
+
+.item-detail-postcard:has(.item-detail-postcard-caption) {
+  padding-bottom: 5px;
+}
+
+/* tall photos are at most 360px tall, centered, with the paper fitted to the photo */
+.item-detail-postcard[data-orientation="portrait"] {
+  width: calc(
+    min(
+      100% - 2 * var(--paper) - 2px,
+      min(360px, 55svh) * var(--image-ratio, 1),
+      var(--image-width, 360px) * 1.5
+    ) + 2 * var(--paper) + 2px
+  );
+  margin: 0 auto;
+}
+
+.item-detail-body[data-layout="postcard"] .item-detail-media .item-detail-postcard img {
+  width: 100%;
+  margin: 0;
+  border-radius: 2px;
+}
+
+.item-detail-postcard-caption {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 5px;
+}
+
+/* one postmark for every city: real text in an inked ring, with two cancel lines */
+.item-detail-postmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  color: var(--green);
+}
+
+.item-detail-postmark-lines {
+  width: 30px;
+  height: 12px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+
+.item-detail-postmark-city {
+  min-width: 0;
+  padding: 2px 10px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 0 0 2px #fffaf2,
+    inset 0 0 0 3px rgb(27 58 45 / 0.45);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.3;
+  text-align: center;
+  text-shadow: 0 0 0.4px currentColor;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+  opacity: 0.88;
+  transform: rotate(-3deg);
+}
+
+/* narrow cards keep one short cancel line, the narrowest none */
+@container postcard (max-width: 300px) {
+  .item-detail-postmark-lines {
+    width: 18px;
+  }
+
+  .item-detail-postmark-lines path + path {
+    display: none;
+  }
+}
+
+@container postcard (max-width: 170px) {
+  .item-detail-postmark-lines {
+    display: none;
+  }
+}
+
+/* ratings sit below both columns */
+.item-detail-below {
+  margin-top: 32px;
+}
+
+/* while the size is unknown the paper and caption wait */
+.item-detail-body[data-layout="loading"] .item-detail-postcard {
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.item-detail-body[data-layout="loading"] .item-detail-postcard-caption {
+  display: none;
+}
+
 .item-detail-placeholder {
   display: flex;
   width: 280px;
@@ -166,6 +346,34 @@
   margin: 0;
 }
 
+/* the map link sits right under the address or city value */
+.item-detail-facts > div:has(dd + dd) {
+  row-gap: 4px;
+}
+
+.item-detail-facts dd + dd {
+  grid-column: 2;
+}
+
+.item-detail-map-link {
+  border-radius: 3px;
+  color: var(--green);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.item-detail-map-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+.item-detail-map-link:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
 @media (min-width: 768px) {
   /* portrait and square artwork sits beside the text, tops aligned */
   .item-detail-body[data-layout="beside"],
@@ -195,5 +403,45 @@
   /* wide photos sit centered above the text, at most 760px wide and 320px tall */
   .item-detail-body[data-layout="wide"] .item-detail-media img {
     width: min(100%, 760px, calc(320px * var(--image-ratio, 1)));
+  }
+
+  .item-detail-body[data-layout="beside"] .item-detail-cover {
+    width: min(
+      340px,
+      calc(520px * var(--image-ratio, 1)),
+      calc(var(--image-width, 340px) * 1.5)
+    );
+    margin: 0;
+  }
+
+  .item-detail-body[data-layout="wide"] .item-detail-cover {
+    width: min(100%, 760px, calc(320px * var(--image-ratio, 1)));
+  }
+
+  /* postcards: the photo takes about 45% of the width, at most 500px,
+     with the description and details beside it, tops aligned */
+  .item-detail-body[data-layout="postcard"] {
+    grid-template-columns: min(45%, 500px) minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  /* a tall photo gets about a third of the width and sits centered in it */
+  .item-detail-body[data-layout="postcard"][data-orientation="portrait"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
+
+  .item-detail-body[data-layout="postcard"] .item-detail-postcard[data-orientation="portrait"] {
+    width: calc(
+      min(
+        100% - 2 * var(--paper) - 2px,
+        360px * var(--image-ratio, 1),
+        var(--image-width, 360px) * 1.5
+      ) + 2 * var(--paper) + 2px
+    );
+  }
+
+  /* the first heading lines up with the top of the photo, not the paper */
+  .item-detail-body[data-layout="postcard"] .item-detail-info {
+    padding-top: 4px;
   }
 }

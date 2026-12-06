@@ -4,12 +4,17 @@ from typing import Any
 
 from app.schemas.catalog import CatalogItemOut, Category, Provider
 from app.services.providers.base import (
+    SCAN_LIMIT,
     CatalogProvider,
     ProviderPage,
     as_list,
     clean_text,
+    contains_text,
+    filter_text,
+    filter_year,
     to_float,
     to_int,
+    year_of,
 )
 
 BASE_URL = "https://api.themoviedb.org/3"
@@ -17,6 +22,9 @@ IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500"
 TMDB_PAGE_SIZE = 20  # TMDB always returns 20 results per page.
 TMDB_MAX_PAGE = 500  # TMDB rejects page numbers above 500.
 MAX_CAST = 5
+# a director name like "Nolan" can match several people; the best known are checked
+MAX_DIRECTORS = 5
+SCAN_PAGES = SCAN_LIMIT // TMDB_PAGE_SIZE
 
 
 def _certification(raw: dict[str, Any]) -> str | None:
@@ -94,6 +102,30 @@ def to_catalog_item(raw: dict[str, Any]) -> CatalogItemOut | None:
     )
 
 
+def _matches(raw: Any, query: str | None, genre_id: int | None, year: str | None) -> bool:
+    """Check one movie from a TMDB list against the keyword, genre, and year."""
+
+    if not isinstance(raw, dict):
+        return False
+    if year and year_of(raw.get("release_date")) != year:
+        return False
+    if genre_id is not None and genre_id not in as_list(raw.get("genre_ids")):
+        return False
+    if query and not (
+        contains_text(raw.get("title"), query) or contains_text(raw.get("original_title"), query)
+    ):
+        return False
+    return True
+
+
+def _page_of(raws: list[Any], page: int, page_size: int) -> tuple[list[CatalogItemOut], int]:
+    """Convert a complete list of matches and return one page of it with the total."""
+
+    items = [item for item in map(to_catalog_item, raws) if item is not None]
+    start = (page - 1) * page_size
+    return items[start : start + page_size], len(items)
+
+
 class TMDBProvider(CatalogProvider):
     """Movie provider backed by The Movie Database (TMDB) API."""
 
@@ -104,8 +136,126 @@ class TMDBProvider(CatalogProvider):
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.settings.tmdb_access_token}"}
 
+    def __init__(self, client, settings) -> None:
+        super().__init__(client, settings)
+        self._genres: dict[str, int] | None = None
+
+    async def _genre_id(self, genre: str) -> int | None:
+        """TMDB filters genres by id, so the name is looked up in its genre list."""
+
+        if self._genres is None:
+            data = await self._get_json(f"{BASE_URL}/genre/movie/list", headers=self._headers())
+            genres: dict[str, int] = {}
+            for entry in self.results_list(data, "genres"):
+                if not isinstance(entry, dict):
+                    continue
+                name = clean_text(entry.get("name"))
+                if name and isinstance(entry.get("id"), int):
+                    genres[name.casefold()] = entry["id"]
+            self._genres = genres
+        return self._genres.get(genre.casefold())
+
     async def search(
         self, query: str | None, page: int, page_size: int, filters: dict[str, Any]
+    ) -> ProviderPage:
+        """Search movies with the keyword, director, genre, and year filters.
+
+        TMDB's keyword search only understands the year, and its discover list
+        cannot take a keyword. So a director search reads the director's own
+        film list, and a keyword with a genre checks the keyword matches.
+        """
+
+        query = query.strip() if query and query.strip() else None
+        director = filter_text(filters, "director")
+        genre = filter_text(filters, "genre")
+        year = filter_year(filters)
+        genre_id = None
+        if genre:
+            genre_id = await self._genre_id(genre)
+            if genre_id is None:
+                return ProviderPage(items=[], total=0)
+        if director:
+            return await self._search_director(director, query, genre_id, year, page, page_size)
+        if query and genre_id is not None:
+            return await self._search_keyword_in_genre(query, genre_id, year, page, page_size)
+        return await self._search_list(query, genre_id, year, page, page_size)
+
+    async def _search_director(
+        self,
+        director: str,
+        query: str | None,
+        genre_id: int | None,
+        year: str | None,
+        page: int,
+        page_size: int,
+    ) -> ProviderPage:
+        """Find people by name, then filter the movies they directed."""
+
+        data = await self._get_json(
+            f"{BASE_URL}/search/person",
+            params={"query": director, "include_adult": "false"},
+            headers=self._headers(),
+        )
+        people = [
+            person
+            for person in self.results_list(data, "results")
+            if isinstance(person, dict)
+            and person.get("id") is not None
+            and contains_text(person.get("name"), director)
+        ]
+        # directors come first, so an actor with the same name does not push them out
+        people.sort(key=lambda person: person.get("known_for_department") != "Directing")
+        notice = None
+        if len(people) > MAX_DIRECTORS:
+            notice = (
+                f'Director was checked for the {MAX_DIRECTORS} best-known people '
+                f'named "{director}". Use a fuller name to narrow it down.'
+            )
+
+        movies: dict[Any, dict[str, Any]] = {}
+        for person in people[:MAX_DIRECTORS]:
+            credits = await self._get_json(
+                f"{BASE_URL}/person/{person['id']}/movie_credits", headers=self._headers()
+            )
+            for raw in self.results_list(credits, "crew"):
+                if _matches(raw, query, genre_id, year) and raw.get("job") == "Director":
+                    movies.setdefault(raw.get("id"), raw)
+
+        ordered = sorted(movies.values(), key=lambda raw: -(to_float(raw.get("popularity")) or 0))
+        items, total = _page_of(ordered, page, page_size)
+        return ProviderPage(items=items, total=total, notice=notice)
+
+    async def _search_keyword_in_genre(
+        self, query: str, genre_id: int, year: str | None, page: int, page_size: int
+    ) -> ProviderPage:
+        """Keyword search results carry genre ids, so the genre is checked on them."""
+
+        params: dict[str, Any] = {"query": query, "include_adult": "false"}
+        if year:
+            params["primary_release_year"] = year
+        raws: list[Any] = []
+        total_pages = 0
+        for tmdb_page in range(1, SCAN_PAGES + 1):
+            data = await self._get_json(
+                f"{BASE_URL}/search/movie", params={**params, "page": tmdb_page}, headers=self._headers()
+            )
+            raws.extend(self.results_list(data, "results"))
+            total_pages = to_int(data.get("total_pages")) or 0
+            if tmdb_page >= total_pages:
+                break
+
+        matches = [raw for raw in raws if _matches(raw, None, genre_id, year)]
+        notice = None
+        if total_pages > SCAN_PAGES:
+            notice = (
+                f"Genre was checked on the first {SCAN_LIMIT} movies that match "
+                "the keyword. Add a year or a more specific keyword to see more."
+            )
+        items, total = _page_of(matches, page, page_size)
+        return ProviderPage(items=items, total=total, notice=notice)
+
+    async def _search_list(
+        self, query: str | None, genre_id: int | None, year: str | None, page: int, page_size: int
     ) -> ProviderPage:
         """Search movies, or list popular movies when no query is given.
 
@@ -127,8 +277,10 @@ class TMDBProvider(CatalogProvider):
         else:
             url = f"{BASE_URL}/discover/movie"
             params = {"sort_by": "popularity.desc", "include_adult": "false"}
-        if filters.get("year"):
-            params["primary_release_year"] = filters["year"]
+            if genre_id is not None:
+                params["with_genres"] = genre_id
+        if year:
+            params["primary_release_year"] = year
 
         raw_results: list[Any] = []
         total = 0

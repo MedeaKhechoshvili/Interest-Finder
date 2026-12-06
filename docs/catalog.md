@@ -132,14 +132,31 @@ returned instead of an error.
 | `category` | all | `movies`, `books`, `music`, or `attractions`. Omit to search all categories. |
 | `page` | all | Default 1, minimum 1, maximum 500 |
 | `page_size` | all | Default 20, minimum 1, maximum 50 |
-| `year` | movies | Release year (1800-2100) |
-| `author` | books | Author name |
-| `subject` | books | Subject or genre |
-| `artist` | music | Artist name |
+| `year` | movies, books, music | Exact release or publication year (1800-2100) |
+| `director` | movies | Director name; part of a name such as `Nolan` works |
+| `genre` | movies, music | One whole genre, such as `Drama` or `Art Rock` |
+| `author` | books | Author name; part of a name works |
+| `subject` | books | Genre, from the book's subject categories |
+| `artist` | music | Artist or band name; part of a name works |
 | `city` | attractions | City to search in (default: `DEFAULT_ATTRACTIONS_CITY`) |
 
 Category-specific filters only affect their own provider. For example,
 `?author=Austen` narrows book results and is ignored by the other providers.
+Filters are combined with AND and applied before the results are paged, so
+`total` and the page count describe the filtered results.
+
+How each provider applies them:
+
+| Filter | TMDB | Google Books | MusicBrainz |
+| --- | --- | --- | --- |
+| `year` | `primary_release_year` | checked on up to 200 matches | `firstreleasedate:` |
+| `director` | person search, then the films they directed | | |
+| `genre` / `subject` | genre id (`with_genres`), or checked on up to 200 keyword matches | `subject:` | `tag:` |
+
+When a filter can only be checked on part of the matches, or a provider matches
+genre words instead of whole genres, `meta.notice` explains it and Discover
+shows the message above the results. The demo catalog applies every filter to
+all of its records.
 
 Searching all categories calls every provider at the same time and mixes the
 results round-robin: movie, book, album, place, movie, and so on. When a

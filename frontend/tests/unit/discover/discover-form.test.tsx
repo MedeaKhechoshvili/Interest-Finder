@@ -70,21 +70,78 @@ describe("discover search form", function () {
   });
 
   it.each([
-    ["movies", ["Release year"]],
-    ["books", ["Author", "Subject"]],
-    ["music", ["Artist"]],
+    ["movies", ["Director", "Release year", "Genre"]],
+    ["books", ["Author", "Publication year", "Genre"]],
+    ["music", ["Artist or band", "Release year", "Genre"]],
     ["attractions", ["City"]],
   ] as const)("shows only the %s filters", function (category, labels) {
     render(<DiscoverForm initial={params({ category: category })} />);
-    for (const label of labels) {
-      expect(screen.getByLabelText(label)).toBeInTheDocument();
-    }
-    const all = ["Release year", "Author", "Subject", "Artist", "City"];
-    for (const label of all) {
-      if (!(labels as readonly string[]).includes(label)) {
-        expect(screen.queryByLabelText(label)).toBeNull();
-      }
-    }
+    const group = screen.getByRole("group", { name: "Filters" });
+    // the keyword stays available above the filters
+    expect(screen.getByLabelText("Search")).toBeInTheDocument();
+    expect(
+      Array.from(group.querySelectorAll("label")).map(function (label) {
+        return label.textContent;
+      }),
+    ).toEqual(labels);
+  });
+
+  it("applies the keyword and every filter with one search", async function () {
+    render(<DiscoverForm initial={params({ category: "movies", page: 3 })} />);
+    await userEvent.type(screen.getByLabelText("Search"), "in");
+    await userEvent.type(screen.getByLabelText("Director"), "Nolan");
+    await userEvent.type(screen.getByLabelText("Release year"), "2010");
+    await userEvent.type(screen.getByLabelText("Genre"), "Science Fiction");
+    await userEvent.click(screen.getByRole("button", { name: "Search" }));
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith(
+      "/discover?q=in&category=movies&director=Nolan&year=2010&genre=Science+Fiction",
+    );
+  });
+
+  it("keeps only the filters the next category also has", async function () {
+    render(
+      <DiscoverForm
+        initial={params({
+          q: "x",
+          category: "movies",
+          page: 2,
+          filters: { director: "Nolan", year: "2010", genre: "Drama" },
+        })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Music" }));
+    expect(push).toHaveBeenLastCalledWith(
+      "/discover?q=x&category=music&year=2010&genre=Drama",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Attractions" }));
+    expect(push).toHaveBeenLastCalledWith("/discover?q=x&category=attractions");
+  });
+
+  it("clears the filters but keeps the keyword and category", async function () {
+    render(
+      <DiscoverForm
+        initial={params({
+          q: "dune",
+          category: "books",
+          page: 3,
+          filters: { author: "Herbert", year: "1965" },
+        })}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(push).toHaveBeenCalledWith("/discover?q=dune&category=books");
+    expect(screen.getByLabelText("Author")).toHaveValue("");
+    expect(screen.getByLabelText("Publication year")).toHaveValue("");
+  });
+
+  it("offers to clear filters only once there are some", async function () {
+    render(<DiscoverForm initial={params({ category: "music" })} />);
+    expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    await userEvent.type(screen.getByLabelText("Artist or band"), "Radio");
+    expect(
+      screen.getByRole("button", { name: "Clear filters" }),
+    ).toBeInTheDocument();
   });
 
   it("shows no filters when searching all categories", function () {

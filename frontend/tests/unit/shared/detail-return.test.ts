@@ -37,6 +37,21 @@ describe("detail return links", function () {
     });
   });
 
+  it("restores a filtered movie search from the detail page", function () {
+    const movie = { category: "movies" as const, external_id: "27205" };
+    const href = discoverDetailHref(movie, {
+      q: "",
+      category: "movies",
+      page: 2,
+      filters: { director: "nolan", year: "2010", genre: "Science Fiction" },
+    });
+    const search = new URL(href, "http://localhost").searchParams;
+    expect(getDetailReturn(search, movie)).toEqual({
+      href: "/discover?category=movies&director=nolan&year=2010&genre=Science+Fiction&page=2",
+      label: "Back to Discover",
+    });
+  });
+
   it("keeps a plain discover visit plain", function () {
     const href = discoverDetailHref(dune, {
       q: "",

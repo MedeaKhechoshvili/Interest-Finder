@@ -19,6 +19,8 @@ interface ItemCardProps {
   item: CatalogItem;
   // optional controls such as the shared save button
   actions?: ReactNode;
+  // the bookmark sits in the corner, outside the card link
+  bookmark?: ReactNode;
   // the first cards on a page can load their images right away
   eagerImage?: boolean;
   // a detail link that remembers where the card was shown
@@ -118,6 +120,9 @@ export default function ItemCard(props: ItemCardProps) {
         ) : null}
         {actions}
       </div>
+      {props.bookmark ? (
+        <div className="item-card-bookmark">{props.bookmark}</div>
+      ) : null}
     </article>
   );
 }

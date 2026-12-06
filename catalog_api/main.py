@@ -111,21 +111,29 @@ def get_image(request: Request, filename: str) -> FileResponse:
     return FileResponse(file)
 
 
+def matches_exact(value: str, field: Any) -> bool:
+    return any(value.strip().casefold() == entry.strip().casefold() for entry in text_values(field))
+
+
 def find_items(
     category: Category,
     query: str | None = None,
     year: int | None = None,
     filters: dict[str, str | None] | None = None,
+    exact: dict[str, str | None] | None = None,
 ) -> list[CatalogItem]:
+    """Search one category: `filters` match part of a name, `exact` match a whole value."""
+
     results = []
     for item in items:
         if item.category != category:
             continue
         details = item.details or {}
-        if category == Category.movies and year is not None:
-            if (item.year_or_date or "")[:4] != str(year):
-                continue
+        if year is not None and (item.year_or_date or "")[:4] != str(year):
+            continue
         if any(value and not matches_text(value, details.get(key)) for key, value in (filters or {}).items()):
+            continue
+        if any(value and not matches_exact(value, details.get(key)) for key, value in (exact or {}).items()):
             continue
         searchable = [item.title, item.description or ""]
         for value in details.values():
@@ -144,6 +152,8 @@ def search(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
     year: Annotated[int | None, Query(ge=1800, le=2100)] = None,
+    director: Annotated[str | None, Query(max_length=100)] = None,
+    genre: Annotated[str | None, Query(max_length=100)] = None,
     author: Annotated[str | None, Query(max_length=100)] = None,
     subject: Annotated[str | None, Query(max_length=100)] = None,
     artist: Annotated[str | None, Query(max_length=100)] = None,
@@ -151,11 +161,20 @@ def search(
 ) -> CatalogPage:
     require_category(request, category)
     filters = {
-        Category.books: {"authors": author, "categories": subject},
+        Category.movies: {"director": director},
+        Category.books: {"authors": author},
         Category.music: {"artist": artist},
         Category.attractions: {"city": city},
-    }.get(category, {})
-    results = find_items(category, q, year, filters)
+    }[category]
+    exact = {
+        Category.movies: {"genres": genre},
+        Category.books: {"categories": subject},
+        Category.music: {"genres": genre},
+        Category.attractions: {},
+    }[category]
+    if category == Category.attractions:
+        year = None
+    results = find_items(category, q, year, filters, exact)
     page = [with_image_url(item, request) for item in results[offset : offset + limit]]
     return CatalogPage(items=page, total=len(results))
 
@@ -197,10 +216,20 @@ if len(movies_by_id) != sum(item.category == Category.movies for item in items):
     raise ValueError("Two demo movies have the same TMDB wire ID.")
 
 
+# tmdb filters genres and people by id, so both get stable ids here
+movie_genres = sorted({genre for item in items if item.category == Category.movies for genre in (item.details or {}).get("genres", [])})
+genre_ids = {name: number for number, name in enumerate(movie_genres, start=1)}
+movie_directors = sorted({(item.details or {}).get("director") for item in items if item.category == Category.movies} - {None})
+director_ids = {name: number for number, name in enumerate(movie_directors, start=1)}
+
+
 def tmdb_movie(item: CatalogItem) -> dict[str, Any]:
     details = item.details or {}
     return {
         "id": movie_id(item),
+        "original_title": item.title,
+        "popularity": item.source_rating_count or 0,
+        "genre_ids": [genre_ids[name] for name in details.get("genres", [])],
         "title": item.title,
         "overview": item.description,
         "poster_path": item.image_url,
@@ -227,10 +256,15 @@ def tmdb_movies(
     request: Request,
     query: str | None = None,
     primary_release_year: int | None = None,
+    with_genres: int | None = None,
     page: int = Query(1, ge=1),
 ) -> dict[str, Any]:
     require_category(request, Category.movies)
-    results = find_items(Category.movies, query, primary_release_year)
+    genre = next((name for name, number in genre_ids.items() if number == with_genres), None)
+    if with_genres is not None and genre is None:
+        results = []
+    else:
+        results = find_items(Category.movies, query, primary_release_year, exact={"genres": genre})
     start = (page - 1) * 20
     return {
         "page": page,
@@ -238,6 +272,33 @@ def tmdb_movies(
         "total_pages": ceil(len(results) / 20),
         "total_results": len(results),
     }
+
+
+@router.get("/3/genre/movie/list")
+def tmdb_genres(request: Request) -> dict[str, Any]:
+    require_category(request, Category.movies)
+    return {"genres": [{"id": number, "name": name} for name, number in genre_ids.items()]}
+
+
+@router.get("/3/search/person")
+def tmdb_people(request: Request, query: str = "") -> dict[str, Any]:
+    require_category(request, Category.movies)
+    people = [
+        {"id": number, "name": name, "known_for_department": "Directing"}
+        for name, number in director_ids.items()
+        if query.strip() and matches_text(query, name)
+    ]
+    return {"page": 1, "results": people, "total_pages": 1, "total_results": len(people)}
+
+
+@router.get("/3/person/{person_id}/movie_credits")
+def tmdb_person_credits(request: Request, person_id: int) -> dict[str, Any]:
+    require_category(request, Category.movies)
+    name = next((name for name, number in director_ids.items() if number == person_id), None)
+    if name is None:
+        raise HTTPException(404, "Person not found.")
+    directed = [item for item in items if item.category == Category.movies and (item.details or {}).get("director") == name]
+    return {"id": person_id, "cast": [], "crew": [{**tmdb_movie(item), "job": "Director"} for item in directed]}
 
 
 @router.get("/3/movie/{item_id}")
@@ -288,10 +349,14 @@ def google_volumes(
     max_results: int = Query(20, alias="maxResults", ge=1, le=40),
 ) -> dict[str, Any]:
     require_category(request, Category.books)
-    fields = {"inauthor": "authors", "subject": "categories"}
-    filters = {fields[name.lower()]: text for name, text in BOOK_FILTER.findall(q)}
+    found = {name.lower(): text for name, text in BOOK_FILTER.findall(q)}
     query = BOOK_FILTER.sub("", q).strip() if q != "subject:fiction" else ""
-    results = find_items(Category.books, query, filters=filters)
+    results = find_items(
+        Category.books,
+        query,
+        filters={"authors": found.get("inauthor")},
+        exact={"categories": found.get("subject")},
+    )
     return {
         "kind": "books#volumes",
         "totalItems": len(results),
@@ -317,7 +382,7 @@ def music_release(item: CatalogItem) -> dict[str, Any]:
     }
 
 
-MUSIC_ARTIST = re.compile(r'(?:\s+AND\s+)?artist:"([^"]+)"$', re.IGNORECASE)
+MUSIC_FIELD = re.compile(r'(?:\s+AND\s+)?(?:(artist|tag):"([^"]*)"|(firstreleasedate):(\d{4}))', re.IGNORECASE)
 MUSIC_BROWSE_QUERY = "primarytype:album AND tag:pop"
 
 
@@ -331,12 +396,20 @@ def music_releases(
     require_category(request, Category.music)
     if query == MUSIC_BROWSE_QUERY:
         query = ""
-    artist_match = MUSIC_ARTIST.search(query)
-    artist = artist_match.group(1) if artist_match else None
-    query = MUSIC_ARTIST.sub("", query).strip()
+    fields = {}
+    for text_name, text, date_name, date in MUSIC_FIELD.findall(query):
+        fields[(text_name or date_name).lower()] = text or date
+    query = MUSIC_FIELD.sub("", query).strip()
     if query.startswith("(") and query.endswith(")"):
         query = query[1:-1]
-    results = find_items(Category.music, query, filters={"artist": artist})
+    year = int(fields["firstreleasedate"]) if "firstreleasedate" in fields else None
+    results = find_items(
+        Category.music,
+        query,
+        year,
+        filters={"artist": fields.get("artist")},
+        exact={"genres": fields.get("tag")},
+    )
     return {
         "count": len(results),
         "offset": offset,
@@ -390,6 +463,9 @@ def attraction_city(request: Request, name: str) -> dict[str, Any]:
     require_category(request, Category.attractions)
     city = name.strip().casefold()
     point = (0.0, 0.0) if city == "all demo locations" else city_points.get(city)
+    if point is None and city:
+        # like the real lookup, part of a city name finds the closest city
+        point = next((spot for key, spot in sorted(city_points.items()) if city in key), None)
     if point is None:
         return {"status": "NOT_FOUND"}
     return {"status": "OK", "name": name, "lat": point[0], "lon": point[1]}

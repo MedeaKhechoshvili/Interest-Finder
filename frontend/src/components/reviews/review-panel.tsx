@@ -21,6 +21,7 @@ interface ReviewPanelProps {
     itemId: number; // the local catalog id, not the external id
     currentUserId: number | null; // null for guests
     eligibility?: ReviewEligibility; // left out when the page does not know it
+    onReviewsChange?: (reviews: Review[]) => void; // lets the page keep its rating summary in step
 }
 
 const eligibilityText: Record<Exclude<ReviewEligibility, "completed">, string> = {
@@ -56,6 +57,16 @@ export default function ReviewPanel(props: ReviewPanelProps) {
             };
         },
         [props.itemId],
+    );
+
+    const onReviewsChange = props.onReviewsChange;
+    useEffect(
+        function () {
+            if (reviews !== null && onReviewsChange) {
+                onReviewsChange(reviews);
+            }
+        },
+        [reviews, onReviewsChange],
     );
 
     function handleCreated(review: Review) {

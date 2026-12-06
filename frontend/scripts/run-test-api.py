@@ -50,6 +50,29 @@ def main():
         fixture_path = Path(__file__).resolve().parent.parent / "tests/fixtures/home/response.json"
         fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
 
+        # names match in part, years and genres match as a whole, like the real catalog
+        def matches_filters(item, filters):
+            details = item.details or {}
+            names = {"director": "director", "artist": "artist", "author": "authors", "city": "city"}
+            genres = {"genre": "genres", "subject": "categories"}
+            for name, value in filters.items():
+                if value in (None, ""):
+                    continue
+                text = str(value).strip().lower()
+                if name == "year":
+                    if (item.year_or_date or "")[:4] != text:
+                        return False
+                elif name in names:
+                    field = details.get(names[name])
+                    values = field if isinstance(field, list) else [field or ""]
+                    if not any(text in str(entry).lower() for entry in values):
+                        return False
+                elif name in genres:
+                    values = details.get(genres[name]) or []
+                    if not any(text == str(entry).lower() for entry in values):
+                        return False
+            return True
+
         class FixtureProvider(CatalogProvider):
             # home, search, and details all read the same test items
             def __init__(self, items):
@@ -58,7 +81,9 @@ def main():
             async def search(self, query, page, page_size, filters):
                 matches = []
                 for item in self.items:
-                    if not query or query.lower() in item.title.lower():
+                    if query and query.lower() not in item.title.lower():
+                        continue
+                    if matches_filters(item, filters):
                         matches.append(item)
                 start = (page - 1) * page_size
                 return ProviderPage(items=matches[start:start + page_size], total=len(matches))

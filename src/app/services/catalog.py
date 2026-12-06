@@ -124,9 +124,10 @@ class CatalogService:
 
         filters = {key: value for key, value in filters.items() if value not in (None, "")}
 
+        notice = None
         if category is not None:
             result = await self._provider(category).search(query, page, page_size, filters)
-            items, total = result.items[:page_size], result.total
+            items, total, notice = result.items[:page_size], result.total, result.notice
         else:
             items, total = await self._search_all(query, page, page_size, filters)
 
@@ -135,6 +136,7 @@ class CatalogService:
             page_size=page_size,
             total=total,
             has_next=page * page_size < total,
+            notice=notice,
         )
         return items, meta
 

@@ -43,10 +43,27 @@ async def search_items(
     ),
     page: int = Query(1, ge=1, le=500),
     page_size: int = Query(20, ge=1, le=50),
-    year: int | None = Query(None, ge=1800, le=2100, description="Movies: release year."),
-    author: str | None = Query(None, max_length=100, description="Books: author name."),
-    subject: str | None = Query(None, max_length=100, description="Books: subject or genre."),
-    artist: str | None = Query(None, max_length=100, description="Music: artist name."),
+    year: int | None = Query(
+        None,
+        ge=1800,
+        le=2100,
+        description="Movies, books, and music: exact release or publication year.",
+    ),
+    director: str | None = Query(
+        None, max_length=100, description="Movies: director name; part of a name such as Nolan works."
+    ),
+    genre: str | None = Query(
+        None, max_length=100, description="Movies and music: one whole genre, such as Drama or Art Rock."
+    ),
+    author: str | None = Query(
+        None, max_length=100, description="Books: author name; part of a name works."
+    ),
+    subject: str | None = Query(
+        None, max_length=100, description="Books: genre, taken from the book's subject categories."
+    ),
+    artist: str | None = Query(
+        None, max_length=100, description="Music: artist or band name; part of a name works."
+    ),
     city: str | None = Query(None, max_length=100, description="Attractions: city name."),
     service: CatalogService = Depends(get_catalog_service),
 ) -> PaginatedItems:
@@ -54,9 +71,20 @@ async def search_items(
 
     Category-specific filters only affect their own category; for example,
     `author` narrows book results and is ignored by the other providers.
+    Filters are combined with AND and applied before the results are paged.
+    Text is matched without regard to case. When a provider can only check a
+    filter on part of its matches, `meta.notice` explains it.
     """
 
-    filters = {"year": year, "author": author, "subject": subject, "artist": artist, "city": city}
+    filters = {
+        "year": year,
+        "director": director,
+        "genre": genre,
+        "author": author,
+        "subject": subject,
+        "artist": artist,
+        "city": city,
+    }
     items, meta = await service.search(q, category, page, page_size, filters)
     return PaginatedItems(data=items, meta=meta, request_id=request.state.request_id)
 

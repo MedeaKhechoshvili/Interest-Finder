@@ -666,6 +666,34 @@ describe("home controls", function () {
     ).toHaveTextContent("8.6/10");
     expect(document.querySelector(".home-rating-stars")).toBeNull();
   });
+  it("shows a five-point score the same way, with one star and its scale", function () {
+    const item = {
+      ...book,
+      provider: "musicbrainz" as const,
+      community_rating: null,
+      source_rating: 4.55,
+    };
+    render(
+      <AuthPromptProvider signedIn={false}>
+        <HomeItemCard item={item} />
+      </AuthPromptProvider>,
+    );
+    const rating = screen.getByLabelText("MusicBrainz rating: 4.5 out of 5");
+    expect(rating).toHaveTextContent("4.5/5");
+    expect(rating.querySelectorAll("svg")).toHaveLength(1);
+  });
+  it("prefers the community rating once members have reviewed an item", function () {
+    const item = { ...book, community_rating: 5, community_review_count: 1, source_rating: null };
+    render(
+      <AuthPromptProvider signedIn={false}>
+        <HomeItemCard item={item} />
+      </AuthPromptProvider>,
+    );
+    expect(
+      screen.getByLabelText("InterestFinder rating: 5.0 out of 5"),
+    ).toHaveTextContent("5.0/5");
+    expect(screen.queryByText("Not rated yet")).toBeNull();
+  });
   it("shows an explicit unrated state instead of an invented score", function () {
     const item = { ...book, community_rating: null, source_rating: null };
     render(

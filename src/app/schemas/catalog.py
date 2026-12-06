@@ -8,7 +8,7 @@ OpenTripMap response formats.
 from enum import Enum
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class Category(str, Enum):
@@ -54,6 +54,10 @@ class PaginationMeta(BaseModel):
     page_size: int
     total: int
     has_next: bool
+    notice: str | None = Field(
+        None,
+        description="Explains when a filter could only be checked on part of the provider's matches.",
+    )
 
 
 class PaginatedItems(BaseModel):

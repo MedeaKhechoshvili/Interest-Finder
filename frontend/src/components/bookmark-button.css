@@ -1,0 +1,41 @@
+/* the shared bookmark on home and discover cards */
+/* :where keeps these rules light, so each page can place the button its own way */
+:where(.home-bookmark) {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: white;
+  color: var(--green);
+}
+:where(.home-bookmark):disabled {
+  cursor: not-allowed;
+}
+:where(.home-bookmark)[aria-pressed="true"],
+:where(.home-bookmark)[aria-pressed="true"]:disabled {
+  background: var(--green);
+  color: var(--cream);
+  opacity: 1;
+  cursor: default;
+}
+:where(.home-save-message) {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--green);
+  color: var(--cream);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+:where(.home-bookmark) svg {
+  width: 18px;
+  height: 18px;
+}

@@ -12,6 +12,9 @@ from app.services.providers.base import (
     ProviderPage,
     as_list,
     clean_text,
+    filter_text,
+    filter_year,
+    loose_genre_notice,
     to_float,
     to_int,
 )
@@ -91,9 +94,16 @@ def build_query(query: str | None, filters: dict[str, Any]) -> str:
     """Build a MusicBrainz (Lucene) search query from the text and filters."""
 
     parts = [f"({query.strip()})"] if query and query.strip() else []
-    if filters.get("artist"):
-        artist = str(filters["artist"]).replace('"', "")
+    # quotes are removed so a value cannot end the quoted phrase early
+    artist = (filter_text(filters, "artist") or "").replace('"', "")
+    genre = (filter_text(filters, "genre") or "").replace('"', "")
+    year = filter_year(filters)
+    if artist:
         parts.append(f'artist:"{artist}"')
+    if year:
+        parts.append(f"firstreleasedate:{year}")
+    if genre:
+        parts.append(f'tag:"{genre}"')
     return " AND ".join(parts) or DEFAULT_BROWSE_QUERY
 
 
@@ -153,7 +163,8 @@ class MusicBrainzProvider(CatalogProvider):
         )
         raw_results = self.results_list(data, "release-groups")
         items = [item for item in map(to_catalog_item, raw_results) if item is not None]
-        return ProviderPage(items=items, total=to_int(data.get("count")) or 0)
+        notice = loose_genre_notice(items, "genres", filter_text(filters, "genre"), self.name)
+        return ProviderPage(items=items, total=to_int(data.get("count")) or 0, notice=notice)
 
     async def get_details(self, external_id: str) -> CatalogItemOut:
         """Return one album by its MusicBrainz id (a UUID)."""

@@ -4,12 +4,17 @@ from typing import Any
 
 from app.schemas.catalog import CatalogItemOut, Category, Provider
 from app.services.providers.base import (
+    SCAN_LIMIT,
     CatalogProvider,
     ProviderPage,
     as_list,
     clean_text,
+    filter_text,
+    filter_year,
+    loose_genre_notice,
     to_float,
     to_int,
+    year_of,
 )
 
 BASE_URL = "https://www.googleapis.com/books/v1/volumes"
@@ -78,10 +83,13 @@ def build_query(query: str | None, filters: dict[str, Any]) -> str:
     """Combine the search text with Google's special search keywords."""
 
     parts = [query.strip()] if query and query.strip() else []
-    if filters.get("author"):
-        parts.append(f'inauthor:"{filters["author"]}"')
-    if filters.get("subject"):
-        parts.append(f'subject:"{filters["subject"]}"')
+    # quotes are removed so a value cannot end the quoted phrase early
+    author = (filter_text(filters, "author") or "").replace('"', "")
+    subject = (filter_text(filters, "subject") or "").replace('"', "")
+    if author:
+        parts.append(f'inauthor:"{author}"')
+    if subject:
+        parts.append(f'subject:"{subject}"')
     return " ".join(parts) or DEFAULT_BROWSE_QUERY
 
 
@@ -96,18 +104,13 @@ class GoogleBooksProvider(CatalogProvider):
         key = self.settings.google_books_api_key
         return {"key": key} if key else {}
 
-    async def search(
-        self, query: str | None, page: int, page_size: int, filters: dict[str, Any]
-    ) -> ProviderPage:
-        """Search books. Requests larger than 40 are split into several calls."""
+    async def _fetch(self, q: str, start: int, count: int) -> tuple[list[Any], int]:
+        """Fetch `count` raw volumes from `start`, in requests of at most 40."""
 
-        q = build_query(query, filters)
-        start = (page - 1) * page_size
         raw_results: list[Any] = []
         total = 0
-
-        while len(raw_results) < page_size:
-            batch_size = min(GOOGLE_MAX_RESULTS, page_size - len(raw_results))
+        while len(raw_results) < count:
+            batch_size = min(GOOGLE_MAX_RESULTS, count - len(raw_results))
             data = await self._get_json(
                 BASE_URL,
                 params={
@@ -123,9 +126,48 @@ class GoogleBooksProvider(CatalogProvider):
             raw_results.extend(batch)
             if len(batch) < batch_size:
                 break  # No more results available.
+        return raw_results, total
 
+    async def search(
+        self, query: str | None, page: int, page_size: int, filters: dict[str, Any]
+    ) -> ProviderPage:
+        """Search books. Requests larger than 40 are split into several calls."""
+
+        q = build_query(query, filters)
+        year = filter_year(filters)
+        if year:
+            return await self._search_year(q, year, page, page_size, filters)
+
+        raw_results, total = await self._fetch(q, (page - 1) * page_size, page_size)
         items = [item for item in map(to_catalog_item, raw_results) if item is not None]
-        return ProviderPage(items=items, total=total)
+        notice = loose_genre_notice(items, "categories", filter_text(filters, "subject"), self.name)
+        return ProviderPage(items=items, total=total, notice=notice)
+
+    async def _search_year(
+        self, q: str, year: str, page: int, page_size: int, filters: dict[str, Any]
+    ) -> ProviderPage:
+        """Google Books has no year filter, so the year is checked on the matches.
+
+        Up to SCAN_LIMIT matches are read and filtered before the page is cut,
+        so the total and the page count describe the filtered results.
+        """
+
+        raw_results, total = await self._fetch(q, 0, SCAN_LIMIT)
+        items = [
+            item
+            for item in map(to_catalog_item, raw_results)
+            if item is not None and year_of(item.year_or_date) == year
+        ]
+        start = (page - 1) * page_size
+        page_items = items[start : start + page_size]
+        notices = [loose_genre_notice(page_items, "categories", filter_text(filters, "subject"), self.name)]
+        if total > len(raw_results):
+            notices.append(
+                f"Publication year was checked on the first {SCAN_LIMIT} books that "
+                "match your other choices. Add an author or keyword to see more."
+            )
+        notice = " ".join(text for text in notices if text) or None
+        return ProviderPage(items=page_items, total=len(items), notice=notice)
 
     async def get_details(self, external_id: str) -> CatalogItemOut:
         """Return one book by its Google Books volume id."""

@@ -3,6 +3,35 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import fixture from "../../fixtures/home/response.json";
 
+type HomeData = {
+  sections: { items: Record<string, unknown>[] }[];
+};
+
+// member ratings come from reviews that other tests may have left on these items,
+// so they are checked for shape and the rest of the response is compared exactly
+function withoutMemberRatings(data: HomeData) {
+  return {
+    ...data,
+    sections: data.sections.map(function (section) {
+      return {
+        ...section,
+        items: section.items.map(function (item) {
+          const { community_rating, community_review_count, ...rest } = item;
+          const count = community_review_count as number;
+          expect(Number.isInteger(count) && count >= 0).toBe(true);
+          if (count === 0) {
+            expect(community_rating).toBeNull();
+          } else {
+            expect(community_rating).toBeGreaterThanOrEqual(1);
+            expect(community_rating).toBeLessThanOrEqual(5);
+          }
+          return rest;
+        }),
+      };
+    }),
+  };
+}
+
 test.beforeEach(async function ({ page }) {
   // only artwork is served locally; catalog data still goes through fastapi
   await page.route("**/__test/home-images/*.webp", async function (route) {
@@ -28,7 +57,9 @@ test("home loads the real api response and follows the desktop and mobile design
   const response = await responsePromise;
   expect(response.status()).toBe(200);
   const home = await response.json();
-  expect(home.data).toEqual(fixture.data);
+  expect(withoutMemberRatings(home.data)).toEqual(
+    withoutMemberRatings(fixture.data as HomeData),
+  );
   const direct = await request.get("http://127.0.0.1:8001/api/v1/home");
   expect(direct.status()).toBe(200);
   expect((await direct.json()).data).toEqual(home.data);

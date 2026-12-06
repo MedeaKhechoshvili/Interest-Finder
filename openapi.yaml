@@ -620,7 +620,9 @@ paths:
 
         A section whose provider is unavailable is returned with an empty item list
 
-        so the rest of the page still loads.'
+        so the rest of the page still loads. Items that members reviewed include
+
+        their InterestFinder community rating.'
       operationId: home_api_v1_home_get
       responses:
         '200':
@@ -646,7 +648,13 @@ paths:
 
         Category-specific filters only affect their own category; for example,
 
-        `author` narrows book results and is ignored by the other providers.'
+        `author` narrows book results and is ignored by the other providers.
+
+        Filters are combined with AND and applied before the results are paged.
+
+        Text is matched without regard to case. When a provider can only check a
+
+        filter on part of its matches, `meta.notice` explains it.'
       operationId: search_items_api_v1_items_get
       parameters:
       - name: q
@@ -697,9 +705,31 @@ paths:
             maximum: 2100
             minimum: 1800
           - type: 'null'
-          description: 'Movies: release year.'
+          description: 'Movies, books, and music: exact release or publication year.'
           title: Year
-        description: 'Movies: release year.'
+        description: 'Movies, books, and music: exact release or publication year.'
+      - name: director
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: 'Movies: director name; part of a name such as Nolan works.'
+          title: Director
+        description: 'Movies: director name; part of a name such as Nolan works.'
+      - name: genre
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+          description: 'Movies and music: one whole genre, such as Drama or Art Rock.'
+          title: Genre
+        description: 'Movies and music: one whole genre, such as Drama or Art Rock.'
       - name: author
         in: query
         required: false
@@ -708,9 +738,9 @@ paths:
           - type: string
             maxLength: 100
           - type: 'null'
-          description: 'Books: author name.'
+          description: 'Books: author name; part of a name works.'
           title: Author
-        description: 'Books: author name.'
+        description: 'Books: author name; part of a name works.'
       - name: subject
         in: query
         required: false
@@ -719,9 +749,9 @@ paths:
           - type: string
             maxLength: 100
           - type: 'null'
-          description: 'Books: subject or genre.'
+          description: 'Books: genre, taken from the book''s subject categories.'
           title: Subject
-        description: 'Books: subject or genre.'
+        description: 'Books: genre, taken from the book''s subject categories.'
       - name: artist
         in: query
         required: false
@@ -730,9 +760,9 @@ paths:
           - type: string
             maxLength: 100
           - type: 'null'
-          description: 'Music: artist name.'
+          description: 'Music: artist or band name; part of a name works.'
           title: Artist
-        description: 'Music: artist name.'
+        description: 'Music: artist or band name; part of a name works.'
       - name: city
         in: query
         required: false
@@ -1073,6 +1103,13 @@ components:
         has_next:
           type: boolean
           title: Has Next
+        notice:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Notice
+          description: Explains when a filter could only be checked on part of the
+            provider's matches.
       type: object
       required:
       - page

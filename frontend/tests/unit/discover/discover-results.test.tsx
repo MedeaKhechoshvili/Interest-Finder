@@ -1,14 +1,16 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render as baseRender, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
+import { AuthPromptProvider } from "@/components/auth-prompt";
 import DiscoverResults from "@/components/discover/discover-results";
 import { apiRequest } from "@/lib/api";
 import type { DiscoverParams } from "@/lib/catalog";
 import { makeItem, makeResponse } from "./fixtures";
 
-vi.mock("@/lib/api", function () {
-  return { apiRequest: vi.fn() };
+vi.mock("@/lib/api", async function (importOriginal) {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return { ...actual, apiRequest: vi.fn() };
 });
 vi.mock("next/link", function () {
   return {
@@ -19,6 +21,15 @@ vi.mock("next/link", function () {
 });
 
 const request = vi.mocked(apiRequest);
+
+// these tests browse as a guest, so no saved items are requested
+function Guest(props: { children: React.ReactNode }) {
+  return <AuthPromptProvider signedIn={false}>{props.children}</AuthPromptProvider>;
+}
+
+function render(ui: React.ReactElement) {
+  return baseRender(ui, { wrapper: Guest });
+}
 
 function params(changes: Partial<DiscoverParams> = {}): DiscoverParams {
   return { q: "", category: null, page: 1, filters: {}, ...changes };
@@ -97,7 +108,7 @@ describe("discover results", function () {
     });
   });
 
-  it("explains an empty search and offers to remove filters", async function () {
+  it("explains an empty filtered search and offers to clear filters", async function () {
     request.mockResolvedValue(makeResponse([]));
     render(
       <DiscoverResults
@@ -110,19 +121,20 @@ describe("discover results", function () {
     );
     expect(
       await screen.findByRole("heading", {
-        name: 'No results found for "zzz".',
+        name: "No results match these filters.",
       }),
     ).toBeInTheDocument();
+    // the keyword and the category stay, only the filters go
     expect(
-      screen.getByRole("link", { name: "Remove filters" }),
+      screen.getByRole("link", { name: "Clear filters" }),
     ).toHaveAttribute("href", "/discover?q=zzz&category=books");
   });
 
-  it("has no remove-filters link when there are no filters", async function () {
+  it("has no clear-filters link when there are no filters", async function () {
     request.mockResolvedValue(makeResponse([]));
-    render(<DiscoverResults params={params()} />);
-    await screen.findByRole("heading", { name: "No results found." });
-    expect(screen.queryByRole("link", { name: "Remove filters" })).toBeNull();
+    render(<DiscoverResults params={params({ q: "zzz" })} />);
+    await screen.findByRole("heading", { name: 'No results found for "zzz".' });
+    expect(screen.queryByRole("link", { name: "Clear filters" })).toBeNull();
   });
 
   it("shows the provider error and recovers on retry", async function () {
