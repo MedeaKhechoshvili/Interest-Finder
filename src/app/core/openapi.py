@@ -23,6 +23,7 @@ class ErrorResponse(BaseModel):
 ERRORS = {
     ('/api/v1/auth/register', 'post'): [409],
     ('/api/v1/auth/login', 'post'): [401],
+    ('/api/v1/auth/refresh', 'post'): [401],
     ('/api/v1/auth/me', 'get'): [401],
     ('/api/v1/saved-items/', 'get'): [401],
     ('/api/v1/saved-items/', 'post'): [401, 404, 409],

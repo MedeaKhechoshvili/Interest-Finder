@@ -41,3 +41,18 @@ class ReviewRead(BaseModel):
     review_text: str | None
     created_at: datetime | None
     updated_at: datetime
+    # first name and last initial, so the full name is never shown publicly
+    reviewer_name: str = "Reviewer"
+
+
+def public_name(full_name: str | None) -> str:
+    """Return a reviewer label such as "Medea K." from a full name."""
+    parts = (full_name or "").split()
+
+    if not parts:
+        return "Reviewer"
+
+    if len(parts) == 1:
+        return parts[0]
+
+    return f"{parts[0]} {parts[-1][0].upper()}."

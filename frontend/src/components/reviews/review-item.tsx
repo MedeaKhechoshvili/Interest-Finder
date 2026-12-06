@@ -171,7 +171,7 @@ export default function ReviewItem(props: ReviewItemProps) {
             <div className="flex items-center justify-between gap-2">
                 <RatingStars rating={review.rating} />
                 <span className="text-sm text-muted-foreground">
-                    {props.isOwn ? "You" : "Reader"} · {date}
+                    {props.isOwn ? "You" : review.reviewer_name || "Reviewer"} · {date}
                 </span>
             </div>
 

@@ -11,6 +11,7 @@ import { backendRequest } from "@/lib/backend";
 import {
   getCurrentUser,
   getSessionSeconds,
+  renewSession,
   setSessionCookie,
 } from "@/lib/session";
 import { POST as login } from "@/app/api/auth/login/route";
@@ -420,5 +421,128 @@ describe("feature proxy", function () {
       (await proxyGet(new Request("http://localhost:3000/"), context(["home"])))
         .status,
     ).toBe(503);
+  });
+});
+
+describe("session renewal", function () {
+  // a token with five minutes left is inside the renewal window
+  const soon = function () {
+    return token(Math.floor(Date.now() / 1000) + 300);
+  };
+  const fresh = token();
+  const renewedBody = { access_token: fresh, token_type: "bearer" };
+
+  it("renews only tokens that are close to expiring", async function () {
+    expect(await renewSession("not-a-token")).toBeNull();
+    expect(await renewSession(token())).toBeNull();
+    expect(upstream).not.toHaveBeenCalled();
+
+    const old = soon();
+    upstream.mockResolvedValueOnce(Response.json(renewedBody));
+    const renewed = await renewSession(old);
+    expect(renewed?.token).toBe(fresh);
+    expect(renewed?.seconds).toBeGreaterThan(1790);
+    expect(upstream).toHaveBeenCalledWith(
+      "/auth/refresh",
+      "POST",
+      undefined,
+      old,
+    );
+  });
+
+  it("keeps the current token when the backend refuses or fails", async function () {
+    upstream.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    expect(await renewSession(soon())).toBeNull();
+    upstream.mockResolvedValueOnce(Response.json({ access_token: 5 }));
+    expect(await renewSession(soon())).toBeNull();
+    upstream.mockRejectedValueOnce(new Error("offline"));
+    expect(await renewSession(soon())).toBeNull();
+  });
+
+  it("forwards private requests with the new token and stores it", async function () {
+    cookieGet.mockReturnValue({ value: soon() });
+    upstream
+      .mockResolvedValueOnce(Response.json(renewedBody))
+      .mockResolvedValueOnce(Response.json([]));
+    const response = await proxyGet(
+      new Request("http://localhost:3000/api/backend/saved-items"),
+      context(["saved-items"]),
+    );
+    expect(response.status).toBe(200);
+    expect(upstream).toHaveBeenLastCalledWith(
+      "/saved-items/",
+      "GET",
+      undefined,
+      fresh,
+    );
+    const cookie = response.headers.get("set-cookie");
+    expect(cookie).toContain(fresh);
+    expect(cookie).toContain("HttpOnly");
+  });
+
+  it("renews on public requests without sending the token", async function () {
+    cookieGet.mockReturnValue({ value: soon() });
+    upstream
+      .mockResolvedValueOnce(Response.json(renewedBody))
+      .mockResolvedValueOnce(
+        Response.json({ error: { message: "Not found" } }, { status: 404 }),
+      );
+    const response = await proxyGet(
+      new Request("http://localhost:3000/api/backend/items/books/x"),
+      context(["items", "books", "x"]),
+    );
+    expect(response.status).toBe(404);
+    expect(upstream).toHaveBeenLastCalledWith(
+      "/items/books/x",
+      "GET",
+      undefined,
+      undefined,
+    );
+    expect(response.headers.get("set-cookie")).toContain(fresh);
+  });
+
+  it("stores the new token on empty answers but not on rejected ones", async function () {
+    cookieGet.mockReturnValue({ value: soon() });
+    upstream
+      .mockResolvedValueOnce(Response.json(renewedBody))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const deleted = await proxyDelete(
+      new Request("http://localhost:3000/api/backend/saved-items/3", {
+        method: "DELETE",
+        headers: { Origin: "http://localhost:3000" },
+      }),
+      context(["saved-items", "3"]),
+    );
+    expect(deleted.status).toBe(204);
+    expect(deleted.headers.get("set-cookie")).toContain(fresh);
+
+    upstream
+      .mockResolvedValueOnce(Response.json(renewedBody))
+      .mockResolvedValueOnce(
+        Response.json({ error: { message: "Expired" } }, { status: 401 }),
+      );
+    const rejected = await proxyGet(
+      new Request("http://localhost:3000/api/backend/saved-items"),
+      context(["saved-items"]),
+    );
+    expect(rejected.status).toBe(401);
+    expect(rejected.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(rejected.headers.get("set-cookie")).not.toContain(fresh);
+  });
+
+  it("renews when the item page checks the session", async function () {
+    cookieGet.mockReturnValue({ value: soon() });
+    upstream
+      .mockResolvedValueOnce(Response.json(user))
+      .mockResolvedValueOnce(Response.json(renewedBody));
+    const renewed = await session();
+    expect(renewed.status).toBe(200);
+    expect(renewed.headers.get("set-cookie")).toContain(fresh);
+
+    cookieGet.mockReturnValue({ value: token() });
+    upstream.mockResolvedValueOnce(Response.json(user));
+    const current = await session();
+    expect(current.status).toBe(200);
+    expect(current.headers.get("set-cookie")).toBeNull();
   });
 });

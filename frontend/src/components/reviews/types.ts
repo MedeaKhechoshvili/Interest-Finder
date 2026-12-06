@@ -7,6 +7,7 @@ export interface Review {
     review_text: string | null;
     created_at: string | null;
     updated_at: string;
+    reviewer_name?: string; // first name and last initial, such as "Medea K."
 }
 
 export interface ReviewCreateBody {

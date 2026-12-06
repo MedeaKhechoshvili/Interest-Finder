@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import CurrentUser
 from app.models.catalog_item import CatalogItem
@@ -13,12 +14,20 @@ from app.schemas.review import (
     ReviewCreate,
     ReviewRead,
     ReviewUpdate,
+    public_name,
 )
 
 router = APIRouter(
     prefix="/reviews",
     tags=["reviews"],
 )
+
+
+def review_read(review: Review) -> ReviewRead:
+    """Return a review with its public reviewer name."""
+    result = ReviewRead.model_validate(review)
+    result.reviewer_name = public_name(review.user.full_name)
+    return result
 
 
 @router.post("/", response_model=ReviewRead, status_code=201)
@@ -76,7 +85,7 @@ def create_review(
     session.commit()
     session.refresh(review)
 
-    return review
+    return review_read(review)
 
 
 @router.get("/", response_model=list[ReviewRead])
@@ -85,7 +94,7 @@ def get_reviews(
     item_id: int | None = None,
     user_id: int | None = None,
 ):
-    query = select(Review)
+    query = select(Review).options(selectinload(Review.user))
 
     if item_id is not None:
         query = query.where(Review.item_id == item_id)
@@ -95,7 +104,7 @@ def get_reviews(
 
     query = query.order_by(Review.created_at.desc())
 
-    return session.scalars(query).all()
+    return [review_read(review) for review in session.scalars(query).all()]
 
 
 @router.get("/{review_id}", response_model=ReviewRead)
@@ -111,7 +120,7 @@ def get_review(
             detail="Review not found",
         )
 
-    return review
+    return review_read(review)
 
 
 @router.patch("/{review_id}", response_model=ReviewRead)
@@ -153,7 +162,7 @@ def update_review(
     session.commit()
     session.refresh(review)
 
-    return review
+    return review_read(review)
 
 
 @router.delete("/{review_id}", status_code=204)

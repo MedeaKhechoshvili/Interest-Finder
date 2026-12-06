@@ -84,3 +84,56 @@ export function getSessionSeconds(token: string) {
 
   return remainingSeconds;
 }
+
+// tokens last 30 minutes, so a token with less than half left gets renewed
+export const renewWhenSecondsLeft = 15 * 60;
+
+export interface RenewedSession {
+  token: string;
+  seconds: number;
+}
+
+// asks the backend for a new token while the user is active.
+// returns null when no renewal is needed or the backend refuses it,
+// so the normal request still goes ahead with the current token.
+export async function renewSession(
+  token: string,
+): Promise<RenewedSession | null> {
+  let secondsLeft;
+
+  try {
+    secondsLeft = getSessionSeconds(token);
+  } catch {
+    return null;
+  }
+
+  if (secondsLeft > renewWhenSecondsLeft) {
+    return null;
+  }
+
+  try {
+    const response = await backendRequest(
+      "/auth/refresh",
+      "POST",
+      undefined,
+      token,
+    );
+
+    if (!response.ok) {
+      return null;
+    }
+
+    const data = await response.json();
+
+    if (typeof data.access_token !== "string" || data.token_type !== "bearer") {
+      return null;
+    }
+
+    return {
+      token: data.access_token,
+      seconds: getSessionSeconds(data.access_token),
+    };
+  } catch {
+    return null;
+  }
+}
