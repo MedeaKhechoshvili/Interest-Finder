@@ -172,8 +172,8 @@ export default function RegisterForm(props: RegisterFormProps) {
                 id="password"
                 name="password"
                 autoComplete="new-password"
-                placeholder="Create a secure password"
-                minLength={8}
+                placeholder="At least 12 characters"
+                minLength={12}
                 maxLength={128}
                 value={password}
                 required

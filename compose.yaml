@@ -46,6 +46,9 @@ services:
     build: .
     environment:
       ENVIRONMENT: production
+      # the backend port is not published, so only the frontend proxy can reach
+      # it and its forwarded client address can be trusted for rate limiting
+      TRUST_PROXY_HEADERS: "true"
       DATABASE_URL: postgresql+psycopg://interestfinder:interestfinder@db:5432/interestfinder
       CATALOG_SOURCE: demo
       CATALOG_DEMO_ORIGIN: "http://catalog-{category}:8000"

@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.routes import router as api_router
 from app.core.database import init_db
 from app.core.errors import install_exception_handlers
+from app.core.limiter import limiter
 from app.core.logging import configure_logging
 from app.core.openapi import install_openapi_schema
 from app.core.settings import get_settings
@@ -38,6 +39,8 @@ def create_app() -> FastAPI:
         ),
         lifespan=lifespan,
     )
+
+    application.state.limiter = limiter
 
     application.add_middleware(
         CORSMiddleware,

@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { backendError, backendRequest, isSameOrigin } from "@/lib/backend";
+import {
+  backendError,
+  backendRequest,
+  getClientIp,
+  isSameOrigin,
+} from "@/lib/backend";
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request)) {
@@ -50,9 +55,9 @@ export async function POST(request: Request) {
     );
   }
 
-  if (password.length < 8 || password.length > 128) {
+  if (password.length < 12 || password.length > 128) {
     return NextResponse.json(
-      { message: "Your password must have 8 to 128 characters." },
+      { message: "Your password must have 12 to 128 characters." },
       { status: 422 },
     );
   }
@@ -84,6 +89,9 @@ export async function POST(request: Request) {
       "/auth/register",
       "POST",
       JSON.stringify(registration),
+      undefined,
+      "application/json",
+      getClientIp(request),
     );
 
     if (!response.ok) {

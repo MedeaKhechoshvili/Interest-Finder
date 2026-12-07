@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { backendError, backendRequest, isSameOrigin } from "@/lib/backend";
+import {
+  backendError,
+  backendRequest,
+  getClientIp,
+  isSameOrigin,
+} from "@/lib/backend";
 import { getSessionSeconds, setSessionCookie } from "@/lib/session";
 
 export async function POST(request: Request) {
@@ -54,6 +59,7 @@ export async function POST(request: Request) {
       form.toString(),
       undefined,
       "application/x-www-form-urlencoded",
+      getClientIp(request),
     );
 
     if (!response.ok) {

@@ -55,10 +55,27 @@ def test_production_rejects_empty_or_placeholder_jwt_secret(secret):
 def test_production_accepts_non_placeholder_secret():
     # Test-only value; never use this public example as a real signing secret.
     secret = "test-only-7a1f4b8c9d2e6f035b8a4c1d9e7f2063"
+    pepper = "test-only-pepper-3c8e1f5a9b2d4f607e1a"
     settings = Settings(
-        _env_file=None, environment="production", jwt_secret_key=secret
+        _env_file=None,
+        environment="production",
+        jwt_secret_key=secret,
+        password_pepper=pepper,
     )
     assert settings.jwt_secret_key == secret
+
+
+@pytest.mark.parametrize(
+    "pepper", ["", "short", "paste-your-new-generated-pepper-here"]
+)
+def test_production_rejects_missing_or_placeholder_pepper(pepper):
+    with pytest.raises(ValueError):
+        Settings(
+            _env_file=None,
+            environment="production",
+            jwt_secret_key="test-only-7a1f4b8c9d2e6f035b8a4c1d9e7f2063",
+            password_pepper=pepper,
+        )
 
 
 @pytest.mark.parametrize("environment", ["development", "testing"])

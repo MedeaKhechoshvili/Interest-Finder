@@ -7,6 +7,7 @@ export async function backendRequest(
   body?: string,
   token?: string,
   contentType = "application/json",
+  clientIp?: string,
 ) {
   let apiUrl = process.env.BACKEND_API_URL;
 
@@ -23,6 +24,11 @@ export async function backendRequest(
 
   if (token) {
     headers.set("Authorization", "Bearer " + token);
+  }
+
+  // lets the backend rate limit each visitor instead of this server as a whole
+  if (clientIp) {
+    headers.set("X-Forwarded-For", clientIp);
   }
 
   const response = await fetch(apiUrl + path, {
@@ -50,6 +56,25 @@ export async function backendError(response: Response) {
   }
 
   return "The service could not complete the request.";
+}
+
+// the visitor's address as seen by the nearest proxy. the last entry is the one
+// our own hosting added, so it cannot be set by the visitor
+export function getClientIp(request: Request) {
+  const forwarded = request.headers.get("x-forwarded-for");
+
+  if (!forwarded) {
+    return undefined;
+  }
+
+  const parts = forwarded.split(",");
+  const last = parts[parts.length - 1].trim();
+
+  if (!last || last.length > 64) {
+    return undefined;
+  }
+
+  return last;
 }
 
 // do not accept cookie changes from another website

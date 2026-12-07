@@ -26,6 +26,24 @@ class Settings(BaseSettings):
     # an active user gets new tokens, but must log in again after this long
     session_max_hours: int = 12
 
+    # secret "pepper" mixed into every password before hashing. keep it in the
+    # environment, never in the database, so a leaked database alone is not enough
+    # to crack passwords. changing it later invalidates all existing hashes.
+    password_pepper: str = ""
+
+    # login and registration attempts allowed per client address
+    rate_limit_enabled: bool = True
+    login_rate_limit: str = "5/minute"
+    register_rate_limit: str = "10/hour"
+
+    # reject passwords found in known data breaches (Have I Been Pwned, k-anonymity).
+    # off by default so development and tests make no network calls; enable it in
+    # production with BREACHED_PASSWORD_CHECK=true
+    breached_password_check: bool = False
+
+    # only trust X-Forwarded-For when the api sits behind a proxy you control
+    trust_proxy_headers: bool = False
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -35,7 +53,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_secret(self) -> "Settings":
-        """Reject empty and known example signing secrets in production."""
+        """Reject empty and known example secrets in production."""
 
         invalid_secrets = {
             "",
@@ -49,6 +67,14 @@ class Settings(BaseSettings):
             raise ValueError(
                 "JWT_SECRET_KEY must be a non-empty, randomly generated secret "
                 "in production; example placeholders are not allowed"
+            )
+        if self.environment == "production" and (
+            len(self.password_pepper) < 16
+            or self.password_pepper == "paste-your-new-generated-pepper-here"
+        ):
+            raise ValueError(
+                "PASSWORD_PEPPER must be a random secret of at least 16 "
+                "characters in production"
             )
         return self
 
