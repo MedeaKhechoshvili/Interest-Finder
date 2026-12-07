@@ -22,6 +22,8 @@ def main():
         os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(directory) / "test.db")
         os.environ["JWT_SECRET_KEY"] = secrets.token_urlsafe(32)
         os.environ["ENVIRONMENT"] = "testing"
+        # the tests log in many times a minute, so the login limit is off here
+        os.environ["RATE_LIMIT_ENABLED"] = "false"
         sys.path.insert(0, str(repository / "src"))
 
         from app.core.database import init_db, SessionLocal
