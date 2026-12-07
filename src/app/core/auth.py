@@ -1,6 +1,8 @@
 
 """Password hashing and JWT access-token utilities."""
 
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -12,14 +14,41 @@ from app.core.settings import get_settings
 password_hash = PasswordHash.recommended()
 
 
+def _apply_pepper(password: str) -> str:
+    """Mix the secret pepper into a password before hashing.
+
+    HMAC-SHA256 with the pepper as the key gives a fixed-length value, so very
+    long passwords are handled and the raw password never reaches the hasher.
+    """
+    pepper = get_settings().password_pepper.encode("utf-8")
+    return hmac.new(pepper, password.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
 def hash_password(password: str) -> str:
-    """Return a secure hash of a password."""
-    return password_hash.hash(password)
+    """Return a secure Argon2id hash of a peppered password."""
+    return password_hash.hash(_apply_pepper(password))
 
 
 def verify_password(password: str, hashed_password: str) -> bool:
     """Check a password against its stored hash."""
-    return password_hash.verify(password, hashed_password)
+    return password_hash.verify(_apply_pepper(password), hashed_password)
+
+
+# A real hash that no password matches. Login checks against it when the email
+# is unknown so a missing account takes as long as a wrong password and the
+# response time does not reveal which emails are registered.
+_DUMMY_HASH: str | None = None
+
+
+def verify_password_or_dummy(password: str, hashed_password: str | None) -> bool:
+    """Verify a password in constant-ish time even when there is no account."""
+    global _DUMMY_HASH
+    if hashed_password is None:
+        if _DUMMY_HASH is None:
+            _DUMMY_HASH = hash_password("timing-equalizer-not-a-real-password")
+        verify_password(password, _DUMMY_HASH)
+        return False
+    return verify_password(password, hashed_password)
 
 
 def create_access_token(user_id: int, logged_in_at: int | None = None) -> str:

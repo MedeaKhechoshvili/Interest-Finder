@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Annotated
 
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -15,10 +15,12 @@ from app.core.auth import (
     create_access_token,
     decode_access_token,
     hash_password,
-    verify_password,
+    verify_password_or_dummy,
 )
 from app.core.database import get_db
 from app.core.dependencies import CurrentUser, oauth2_scheme
+from app.core.limiter import limiter, login_limit, register_limit
+from app.core.password_policy import is_breached_password
 from app.core.settings import get_settings
 from app.models.user import User
 from app.schemas.user import TokenResponse, UserPublic, UserRegister
@@ -33,7 +35,9 @@ DatabaseSession = Annotated[Session, Depends(get_db)]
     response_model=UserPublic,
     status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit(register_limit)
 def register_user(
+    request: Request,
     user_data: UserRegister,
     db: DatabaseSession,
 ) -> User:
@@ -43,6 +47,17 @@ def register_user(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="You must accept the terms",
+        )
+
+    if get_settings().breached_password_check and is_breached_password(
+        user_data.password
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=(
+                "This password has appeared in a known data breach. "
+                "Please choose a different one"
+            ),
         )
 
     existing_user = db.scalar(
@@ -83,7 +98,9 @@ def register_user(
 
 
 @router.post("/login", response_model=TokenResponse)
+@limiter.limit(login_limit)
 def login_user(
+    request: Request,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: DatabaseSession,
 ) -> dict:
@@ -93,11 +110,14 @@ def login_user(
 
     user = db.scalar(select(User).where(User.email == email))
 
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(form_data.password, user.password_hash)
-    ):
+    # always run a password check, even for an unknown email, so response time
+    # does not reveal which emails have accounts
+    password_ok = verify_password_or_dummy(
+        form_data.password,
+        user.password_hash if user else None,
+    )
+
+    if user is None or not user.is_active or not password_ok:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",

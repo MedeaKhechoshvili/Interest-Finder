@@ -3,7 +3,9 @@
 
 import re
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.core.password_policy import MIN_PASSWORD_LENGTH, password_problem
 
 
 class UserRegister(BaseModel):
@@ -11,7 +13,7 @@ class UserRegister(BaseModel):
 
     full_name: str = Field(min_length=2, max_length=100)
     email: str = Field(min_length=5, max_length=254)
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
     terms_accepted: bool
 
     @field_validator("full_name", "email")
@@ -32,6 +34,13 @@ class UserRegister(BaseModel):
         if len(value) < 2:
             raise ValueError("Name must contain at least 2 characters")
         return value
+
+    @model_validator(mode="after")
+    def validate_password_strength(self) -> "UserRegister":
+        problem = password_problem(self.password, self.email)
+        if problem:
+            raise ValueError(problem)
+        return self
 
     @field_validator("terms_accepted")
     @classmethod

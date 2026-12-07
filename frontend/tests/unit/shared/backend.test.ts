@@ -98,3 +98,20 @@ describe("server request helpers", function () {
     expect(replace).toHaveBeenCalledWith("/account");
   });
 });
+
+describe("getClientIp", () => {
+  it("uses the last forwarded address, which the visitor cannot set", async () => {
+    const { getClientIp } = await import("@/lib/backend");
+    const request = new Request("http://localhost/api/auth/login", {
+      headers: { "x-forwarded-for": "6.6.6.6, 203.0.113.9" },
+    });
+
+    expect(getClientIp(request)).toBe("203.0.113.9");
+  });
+
+  it("returns nothing when there is no forwarded address", async () => {
+    const { getClientIp } = await import("@/lib/backend");
+
+    expect(getClientIp(new Request("http://localhost/x"))).toBeUndefined();
+  });
+});
