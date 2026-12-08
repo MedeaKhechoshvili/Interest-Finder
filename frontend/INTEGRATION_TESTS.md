@@ -106,8 +106,8 @@ normal frontend configuration; do not overwrite an existing configured file.
 
 ## What is checked
 
-Each of the sixteen scenarios runs in a desktop browser (Desktop Chrome) and a mobile
-browser (Pixel 7), for 32 tests in total:
+Each of the twenty-two scenarios runs in a desktop browser (Desktop Chrome) and a mobile
+browser (Pixel 7), for 44 tests in total:
 
 1. Registration and login through the actual frontend forms, session cookie
    protection, account reload, protected API calls, and logout
@@ -136,14 +136,24 @@ browser (Pixel 7), for 32 tests in total:
 15. My Lists shows a loading error and recovers when the API returns.
 16. Saved items can be completed, moved back to Planned, and removed, and stay
     removed after a reload.
+17. Discover filters a category, saves from a result card, and returns to the
+    same results after opening a Detail page
+    (`discover/filters-and-saves.spec.ts`).
+18. An empty filtered Discover search can be cleared without losing the category.
+19. A guest's bookmark on Discover opens the login prompt.
+20. Review now: save, complete, and review an item without leaving its Detail
+    page (`workflows/save-complete-review.spec.ts`).
+21. Review later: save on Detail, complete in My Lists, then jump to the review
+    form.
+22. Guests see reviews on a Detail page, with a login prompt instead of the form.
 
 Latest local run on `main` with all features merged (Windows, Node.js 26.13.1):
-**32 of 32 passed**. The development database was unchanged. In an earlier run,
+**44 of 44 passed**. The development database was unchanged. In an earlier run,
 the mobile login scenarios were also repeated five times
 (`--project=mobile --repeat-each=5`) and passed 15 of 15.
 
-Discover, Detail, and reviews do not have their own browser tests yet; their
-folders in `tests/integration/` contain planning notes (Nathan, Bishal, Yousuf).
+The test API turns off the login rate limit, because the tests log in many
+times a minute from one address. The real app keeps the limit.
 
 ### Catalog fixture
 
