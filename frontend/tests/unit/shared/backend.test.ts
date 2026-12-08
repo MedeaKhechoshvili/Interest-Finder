@@ -51,6 +51,71 @@ describe("server request helpers", function () {
     );
   });
 
+  it("shows the reason from a backend rule instead of the general message", async function () {
+    const weakPassword = Response.json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "The request data failed validation.",
+        details: [
+          {
+            type: "value_error",
+            loc: ["body"],
+            msg: "Value error, That password is too common. Choose something less guessable",
+          },
+        ],
+      },
+    });
+    expect(await backendError(weakPassword)).toBe(
+      "That password is too common. Choose something less guessable.",
+    );
+
+    const endsWithPeriod = Response.json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "The request data failed validation.",
+        details: [{ type: "value_error", msg: "Value error, Enter a valid email." }],
+      },
+    });
+    expect(await backendError(endsWithPeriod)).toBe("Enter a valid email.");
+  });
+
+  it("keeps the general message when no backend rule gives a reason", async function () {
+    const general = "The request data failed validation.";
+    const builtIn = Response.json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: general,
+        details: [{ type: "missing", msg: "Field required" }],
+      },
+    });
+    expect(await backendError(builtIn)).toBe(general);
+
+    const noDetails = Response.json({
+      error: { code: "VALIDATION_ERROR", message: general },
+    });
+    expect(await backendError(noDetails)).toBe(general);
+
+    const otherCode = Response.json({
+      error: {
+        code: "HTTP_409",
+        message: "An account with this email already exists",
+        details: [{ type: "value_error", msg: "Value error, ignored" }],
+      },
+    });
+    expect(await backendError(otherCode)).toBe(
+      "An account with this email already exists",
+    );
+
+    const emptyReason = Response.json({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: general,
+        details: [null, { type: "value_error", msg: "Value error, " }],
+      },
+    });
+    expect(await backendError(emptyReason)).toBe(general);
+  });
+
   it("rejects missing or foreign origins and cross-site requests", function () {
     vi.stubEnv("APP_ORIGIN", "http://localhost:3000");
     expect(isSameOrigin(new Request("http://localhost:3000/"))).toBe(false);
