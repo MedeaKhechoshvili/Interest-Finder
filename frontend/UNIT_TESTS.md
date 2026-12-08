@@ -30,18 +30,17 @@ lines. Reports are generated locally and ignored by Git.
 
 ## Latest results
 
-Latest local run after Home, Discover, Detail, My Lists, reviews, Home bookmark
-saving, and the layout and page tests were added (Windows, Node.js 26.13.1,
+Latest local run on `main` with all features merged (Windows, Node.js 26.13.1,
 npm 12.2.3). These are the reference numbers for the frontend; other documents
 link here instead of repeating them.
 
 | Check | Result |
 | --- | --- |
-| Unit/component tests | **264 passed** in 18 test files |
-| Statements | 80.87 percent (998/1234), threshold 50, pass |
-| Branches | 78.64 percent (674/857), threshold 50, pass |
-| Functions | 73.83 percent (158/214), threshold 50, pass |
-| Lines | 81.22 percent (991/1220), threshold 50, pass |
+| Unit/component tests | **440 passed** in 28 test files |
+| Statements | 96.92 percent (1641/1693), threshold 50, pass |
+| Branches | 92.46 percent (1215/1314), threshold 50, pass |
+| Functions | 98.32 percent (293/298), threshold 50, pass |
+| Lines | 97.48 percent (1625/1667), threshold 50, pass |
 | `npm run typecheck` | Passed |
 | `npm run build` | Passed |
 
@@ -85,7 +84,7 @@ thresholds or excluding application files.
 | My Lists (Sivan) | `tests/unit/saved-items/my-lists-client.test.tsx` | 12 | Planned and Completed lists, counts, empty states, tabs, status changes, deletion and confirmation, retry, update/delete errors, missing catalog details, and image fallback |
 
 `npx vitest list` shows fewer entries because it groups `.each` cases; the
-total from `npm test` is 264.
+total from `npm test` is 440.
 
 Coverage of the main My Lists files in the latest run: `save-button.tsx` 96.42
 percent statements and 100 percent functions; see the HTML report for the others.
