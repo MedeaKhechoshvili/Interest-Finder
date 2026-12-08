@@ -48,6 +48,13 @@ export async function backendError(response: Response) {
   try {
     const data = await response.json();
 
+    // a rule the backend wrote itself, like a weak password, is clearer than
+    // the general validation message
+    const reason = validationReason(data.error);
+    if (reason) {
+      return reason;
+    }
+
     if (data.error && typeof data.error.message === "string") {
       return data.error.message;
     }
@@ -56,6 +63,33 @@ export async function backendError(response: Response) {
   }
 
   return "The service could not complete the request.";
+}
+
+// the first reason from one of the backend's own rules, or null
+function validationReason(error: unknown) {
+  if (!error || typeof error !== "object") {
+    return null;
+  }
+
+  const { code, details } = error as { code?: unknown; details?: unknown };
+  if (code !== "VALIDATION_ERROR" || !Array.isArray(details)) {
+    return null;
+  }
+
+  for (const detail of details) {
+    if (
+      detail &&
+      detail.type === "value_error" &&
+      typeof detail.msg === "string"
+    ) {
+      const text = detail.msg.replace(/^Value error, /, "").trim();
+      if (text) {
+        return /[.!?]$/.test(text) ? text : text + ".";
+      }
+    }
+  }
+
+  return null;
 }
 
 // the visitor's address as seen by the nearest proxy. the last entry is the one
